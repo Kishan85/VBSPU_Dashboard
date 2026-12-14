@@ -23,6 +23,15 @@ import {
 
 type SummaryView = 'summary' | 'approval' | 'twf-it' | 'bank-payment';
 type SpendFocus = 'budget' | 'actual' | 'paid' | 'pending' | 'balance' | 'util';
+type RemStatus = 'P' | 'C' | 'S' | 'A' | 'ALL';
+
+interface StatusCounts {
+  P: number;
+  C: number;
+  S: number;
+  A: number;
+  ALL: number;
+}
 
 interface SummaryKpis {
   approvedExaminers: number;
@@ -108,6 +117,7 @@ interface ReportResponse {
   view: SummaryView;
   summary: SummaryKpis;
   rows: SummaryRow[];
+  counts?: StatusCounts;
   expenditure?: ExpenditureOverview;
   emptyMessage?: string;
 }
@@ -154,6 +164,16 @@ export class RemunerationSummaryComponent implements OnInit {
   /** Total Budget detail open by default (same as VC Remuneration). */
   protected readonly spendFocus = signal<SpendFocus | null>('budget');
   protected readonly view = signal<SummaryView>('summary');
+  /** Same status tabs as Examiner Remuneration Report (summary view only). */
+  protected readonly remStatus = signal<RemStatus>('ALL');
+  protected readonly statusCounts = signal<StatusCounts>({ P: 0, C: 0, S: 0, A: 0, ALL: 0 });
+  protected readonly statusTabs: { key: RemStatus; label: string }[] = [
+    { key: 'P', label: 'Pending' },
+    { key: 'C', label: 'Sent to COE' },
+    { key: 'S', label: 'Sent to Account' },
+    { key: 'A', label: 'Approved' },
+    { key: 'ALL', label: 'All' }
+  ];
   protected readonly emptyMessage = signal('No approved record found.');
   protected readonly loadingFilters = signal(true);
   protected readonly loading = signal(false);
@@ -173,21 +193,36 @@ export class RemunerationSummaryComponent implements OnInit {
   };
 
   protected readonly filteredRows = computed(() => {
+    let list = this.rows();
+    if (this.view() === 'summary') {
+      const st = this.remStatus();
+      if (st !== 'ALL') {
+        list = list.filter((r) => String(r.status || '').toUpperCase() === st);
+      }
+    }
     const q = this.searchQuery().trim().toLowerCase();
-    const list = this.rows();
     if (!q) return list;
     return list.filter((r) => rowMatches(r, q));
   });
 
   protected readonly filteredSummary = computed(() => {
+    // Summary view: KPIs follow the active status tab (Pending / COE / Account / Approved / All).
+    if (this.view() === 'summary') {
+      const list = this.filteredRows();
+      return {
+        approvedExaminers: list.length,
+        grossAmount: list.reduce((n, r) => n + (r.grossAmount || 0), 0),
+        tds: list.reduce((n, r) => n + (r.tds || 0), 0),
+        netAmount: list.reduce((n, r) => n + (r.netAmount || 0), 0)
+      };
+    }
     const list = this.filteredRows().filter((r) => !r.status || r.status === 'A');
     if (this.view() === 'approval' || this.view() === 'twf-it') {
-      const approved = list;
       return {
-        approvedExaminers: approved.length,
-        grossAmount: approved.reduce((n, r) => n + (r.grossAmount || 0), 0),
-        tds: approved.reduce((n, r) => n + (r.tds || 0), 0),
-        netAmount: approved.reduce((n, r) => n + (r.netAmount || 0), 0)
+        approvedExaminers: list.length,
+        grossAmount: list.reduce((n, r) => n + (r.grossAmount || 0), 0),
+        tds: list.reduce((n, r) => n + (r.tds || 0), 0),
+        netAmount: list.reduce((n, r) => n + (r.netAmount || 0), 0)
       };
     }
     const all = this.filteredRows();
@@ -199,15 +234,32 @@ export class RemunerationSummaryComponent implements OnInit {
     };
   });
 
+  protected readonly statusTabLabel = computed(() => {
+    const tab = this.statusTabs.find((t) => t.key === this.remStatus());
+    return tab?.label || 'All';
+  });
+
   protected readonly expenditureKpis = computed(() => {
     const e = this.expenditure();
     const c = e?.copies;
     const b = e?.breakdown;
     const scheduleUg = c?.scheduleUg ?? c?.codedUg ?? 0;
     const schedulePg = c?.schedulePg ?? c?.codedPg ?? 0;
-    const paidCopy = e?.totalPaid ?? 0;
+    const totals = this.tableTotals();
+    const paidCopy = this.view() === 'summary' ? totals.total : e?.totalPaid ?? 0;
     const gross = this.filteredSummary().grossAmount || 0;
-    const allowGap = Math.max(0, Math.round((gross - paidCopy) * 100) / 100);
+    const allowGap =
+      this.view() === 'summary'
+        ? Math.round((totals.da + totals.ta) * 100) / 100
+        : Math.max(0, Math.round((gross - paidCopy) * 100) / 100);
+    const statusHint =
+      this.view() === 'summary' ? ` · ${this.statusTabLabel()} (${this.filteredRows().length})` : '';
+    const paidLabel =
+      this.view() === 'summary' && this.remStatus() !== 'A' && this.remStatus() !== 'ALL'
+        ? `${this.statusTabLabel()} Gross`
+        : this.view() === 'summary' && this.remStatus() === 'ALL'
+          ? 'Gross (All statuses)'
+          : 'Total Paid';
     return [
       {
         key: 'budget' as const,
@@ -225,16 +277,16 @@ export class RemunerationSummaryComponent implements OnInit {
       },
       {
         key: 'paid' as const,
-        label: 'Total Paid',
+        label: paidLabel,
         value: gross,
-        hint: `Copy rem ₹ ${paidCopy.toLocaleString('en-IN')} + DA/TA ₹ ${allowGap.toLocaleString('en-IN')}`,
+        hint: `Copy rem ₹ ${paidCopy.toLocaleString('en-IN')} + DA/TA ₹ ${allowGap.toLocaleString('en-IN')}${statusHint}`,
         tone: 'green'
       },
       {
         key: 'pending' as const,
         label: 'Pending Payment',
         value: Math.max(0, (e?.actualExpenditure ?? 0) - gross),
-        hint: 'Actual − Total Paid',
+        hint: this.view() === 'summary' ? `Actual − ${paidLabel}` : 'Actual − Total Paid',
         tone: 'amber'
       },
       {
@@ -266,13 +318,24 @@ export class RemunerationSummaryComponent implements OnInit {
     const schedulePg = c?.schedulePg ?? c?.codedPg ?? 0;
     const evalUg = c?.evaluatedUg ?? 0;
     const evalPg = c?.evaluatedPg ?? 0;
-    const paidUg = b?.paidUg ?? 0;
-    const paidPg = b?.paidPg ?? 0;
-    const paidCopy = e?.totalPaid ?? 0;
+    const statusTotals = this.tableTotals();
+    let paidUg = b?.paidUg ?? 0;
+    let paidPg = b?.paidPg ?? 0;
+    let paidCopy = e?.totalPaid ?? 0;
+    if (this.view() === 'summary') {
+      paidUg = 0;
+      paidPg = 0;
+      for (const r of this.filteredRows()) {
+        paidUg += Number(r.remunerationUg) || 0;
+        paidPg += Number(r.remunerationPg) || 0;
+      }
+      paidCopy = statusTotals.total;
+    }
     const gross = this.filteredSummary().grossAmount || 0;
     const allowGap = Math.max(0, Math.round((gross - paidCopy) * 100) / 100);
     const examDates = c?.examDatesTotal ?? 0;
     const inr = (n: number) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    const statusName = this.statusTabLabel();
 
     if (!focus) return null;
 
@@ -355,27 +418,35 @@ export class RemunerationSummaryComponent implements OnInit {
     }
 
     if (focus === 'paid') {
-      const da = this.tableTotals().da || 0;
-      const ta = this.tableTotals().ta || 0;
+      const da = statusTotals.da || 0;
+      const ta = statusTotals.ta || 0;
       const daUg = b?.actualDaUg ?? 0;
       const daPg = b?.actualDaPg ?? 0;
       const formulaDa = b?.actualDa ?? daUg + daPg;
       const pending = Math.max(0, (e?.actualExpenditure ?? 0) - gross);
+      const billDaLabel = this.remStatus() === 'A' ? 'Paid DA (bill)' : `DA (${statusName})`;
+      const billTaLabel = this.remStatus() === 'A' ? 'TA (paid)' : `TA (${statusName})`;
+      const grossLabel = this.remStatus() === 'A' ? 'Gross (Paid)' : `Gross (${statusName})`;
       return {
-        title: 'Budget · Actual · Paid · Pending',
-        sub: `Expected DA = evaluated copies formula (UG÷${ugDaUnit}×₹${daRate}, PG÷${pgDaUnit}×₹${daRate}). Paid DA = amount on approved payment bills. Click graph for payment table.`,
+        title: `Budget · Actual · ${statusName}`,
+        sub: `Figures follow the ${statusName} tab (${this.filteredRows().length} examiners). Expected DA = evaluated copies formula. Bill DA/TA = rows in this tab.`,
         pills: [
-          { kicker: 'Copy rem (Paid)', amount: paidCopy, meta: `UG ₹ ${inr(paidUg)} · PG ₹ ${inr(paidPg)}`, tone: 'ug' as const },
+          {
+            kicker: `Copy rem (${statusName})`,
+            amount: paidCopy,
+            meta: `UG ₹ ${inr(paidUg)} · PG ₹ ${inr(paidPg)}`,
+            tone: 'ug' as const
+          },
           {
             kicker: 'Expected UG DA',
             amount: daUg,
-            meta: `Not paid yet · copies ÷ ${ugDaUnit} × ₹${daRate}`,
+            meta: `All eval copies ÷ ${ugDaUnit} × ₹${daRate}`,
             tone: 'ug' as const
           },
           {
             kicker: 'Expected PG DA',
             amount: daPg,
-            meta: `Not paid yet · copies ÷ ${pgDaUnit} × ₹${daRate}`,
+            meta: `All eval copies ÷ ${pgDaUnit} × ₹${daRate}`,
             tone: 'pg' as const
           },
           {
@@ -385,25 +456,25 @@ export class RemunerationSummaryComponent implements OnInit {
             tone: 'pg' as const
           },
           {
-            kicker: 'Paid DA (bill)',
+            kicker: billDaLabel,
             amount: da,
-            meta: 'Actually paid · from approved payment bills',
+            meta: `From ${statusName.toLowerCase()} bills in this tab`,
             tone: 'ug' as const
           },
-          { kicker: 'TA (paid)', amount: ta, meta: 'Travel allowance from bills', tone: 'ug' as const },
-          { kicker: 'Paid DA + TA', amount: da + ta, meta: 'Paid DA + TA from bills', tone: 'pg' as const },
-          { kicker: 'Gross (Paid)', amount: gross, meta: 'Copy rem + Paid DA + TA', tone: 'total' as const }
+          { kicker: billTaLabel, amount: ta, meta: `Travel allowance · ${statusName}`, tone: 'ug' as const },
+          { kicker: `DA + TA (${statusName})`, amount: da + ta, meta: 'Bill DA + TA for this tab', tone: 'pg' as const },
+          { kicker: grossLabel, amount: gross, meta: 'Copy rem + DA + TA for this tab', tone: 'total' as const }
         ],
         bar: [
           { name: 'Total Budget', value: e?.totalBudget ?? 0, color: '#1f4b7a' },
           { name: 'Actual Expenditure', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
-          { name: 'Copy rem (Paid)', value: paidCopy, color: '#16a34a' },
+          { name: `Copy rem (${statusName})`, value: paidCopy, color: '#16a34a' },
           { name: 'Expected UG DA', value: daUg, color: '#ea580c' },
           { name: 'Expected PG DA', value: daPg, color: '#d97706' },
           { name: 'Expected DA (total)', value: formulaDa, color: '#c2410c' },
-          { name: 'Paid DA (bill)', value: da, color: '#15803d' },
-          { name: 'TA (paid)', value: ta, color: '#ca8a04' },
-          { name: 'Gross (Paid)', value: gross, color: '#7c3aed' },
+          { name: billDaLabel, value: da, color: '#15803d' },
+          { name: billTaLabel, value: ta, color: '#ca8a04' },
+          { name: grossLabel, value: gross, color: '#7c3aed' },
           { name: 'Pending Payment', value: pending, color: '#b45309' }
         ],
         pie: [
@@ -413,7 +484,7 @@ export class RemunerationSummaryComponent implements OnInit {
           { name: 'TA', value: ta }
         ],
         pieCenter: `₹ ${inr(gross)}`,
-        pieSub: 'Paid',
+        pieSub: statusName,
         pieColors: ['#2563eb', '#6d28d9', '#ea580c', '#d97706']
       };
     }
@@ -582,6 +653,25 @@ export class RemunerationSummaryComponent implements OnInit {
     return t;
   });
 
+  /** Approved-only DA/TA for Total Paid detail (stable across status tabs). */
+  protected readonly approvedBillTotals = computed(() => {
+    const t = { da: 0, ta: 0, grossAmount: 0, rem: 0 };
+    const list =
+      this.view() === 'summary'
+        ? this.rows().filter((r) => String(r.status || '').toUpperCase() === 'A')
+        : this.filteredRows().filter((r) => !r.status || r.status === 'A');
+    for (const r of list) {
+      t.da += r.da || 0;
+      t.ta += r.ta || 0;
+      t.grossAmount += r.grossAmount || 0;
+      t.rem +=
+        r.remunerationTotal != null
+          ? Number(r.remunerationTotal) || 0
+          : (Number(r.remunerationUg) || 0) + (Number(r.remunerationPg) || 0);
+    }
+    return t;
+  });
+
   protected readonly effectivePageSize = computed(() => {
     const size = this.pageSize();
     if (size === 0) return Math.max(this.filteredRows().length, 1);
@@ -637,7 +727,7 @@ export class RemunerationSummaryComponent implements OnInit {
       case 'bank-payment':
         return 'Bank payment list of approved remuneration';
       default:
-        return 'Approved examiner payments and evaluation expenditure overview';
+        return 'Same bill data as Examiner Remuneration Report · Pending / COE / Account / Approved / All';
     }
   });
 
@@ -680,8 +770,15 @@ export class RemunerationSummaryComponent implements OnInit {
       return;
     }
     this.view.set(next);
+    if (next === 'summary') this.remStatus.set('ALL');
     this.page.set(1);
     this.search();
+  }
+
+  protected setRemStatus(next: RemStatus): void {
+    if (this.remStatus() === next) return;
+    this.remStatus.set(next);
+    this.page.set(1);
   }
 
   protected search(): void {
@@ -689,6 +786,7 @@ export class RemunerationSummaryComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     let params = new HttpParams().set('view', this.view());
+    if (this.view() === 'summary') params = params.set('status', 'ALL');
     if (this.filters.subject) params = params.set('subject', this.filters.subject);
     if (this.filters.nature.trim()) params = params.set('nature', this.filters.nature.trim());
     if (this.filters.evlCode.trim()) params = params.set('examinerCode', this.filters.evlCode.trim());
@@ -701,14 +799,16 @@ export class RemunerationSummaryComponent implements OnInit {
         this.summary.set(
           res.summary ?? { approvedExaminers: 0, grossAmount: 0, tds: 0, netAmount: 0 }
         );
+        this.statusCounts.set(res.counts ?? { P: 0, C: 0, S: 0, A: 0, ALL: 0 });
         this.expenditure.set(res.expenditure ?? null);
         this.spendFocus.set('budget');
-        this.emptyMessage.set(res.emptyMessage || 'No approved record found.');
+        this.emptyMessage.set(res.emptyMessage || 'No examiner remuneration records found.');
         this.loading.set(false);
       },
       error: () => {
         this.rows.set([]);
         this.summary.set({ approvedExaminers: 0, grossAmount: 0, tds: 0, netAmount: 0 });
+        this.statusCounts.set({ P: 0, C: 0, S: 0, A: 0, ALL: 0 });
         this.expenditure.set(null);
         this.loading.set(false);
         this.error.set('Could not load remuneration summary.');
@@ -722,6 +822,7 @@ export class RemunerationSummaryComponent implements OnInit {
     this.subjectOpen.set(false);
     this.subjectHighlight.set(-1);
     this.searchQuery.set('');
+    if (this.view() === 'summary') this.remStatus.set('ALL');
     this.page.set(1);
     this.pageSize.set(25);
     this.error.set('');
@@ -847,7 +948,24 @@ export class RemunerationSummaryComponent implements OnInit {
   }
 
   protected statusLabel(status: string | null | undefined): string {
-    switch (String(status || '').toUpperCase()) {
+    const code = String(status || '').toUpperCase();
+    // Summary / Report bill workflow
+    if (this.view() === 'summary') {
+      switch (code) {
+        case 'P':
+          return 'Pending';
+        case 'C':
+          return 'Sent to COE';
+        case 'S':
+          return 'Sent to Account';
+        case 'A':
+          return 'Approved';
+        default:
+          return status || '—';
+      }
+    }
+    // Approval / TWF lists
+    switch (code) {
       case 'A':
         return 'Approved';
       case 'S':
@@ -856,6 +974,8 @@ export class RemunerationSummaryComponent implements OnInit {
         return 'Declined';
       case 'C':
         return 'Draft';
+      case 'P':
+        return 'Pending';
       default:
         return status || '—';
     }

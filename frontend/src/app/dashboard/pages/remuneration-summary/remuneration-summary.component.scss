@@ -775,8 +775,25 @@ button.spend__cell {
 }
 
 .status[data-status='C'] {
-  background: #f1f5f9;
-  color: #475569;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.status[data-status='P'] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.status-tabs__count {
+  margin-left: 4px;
+  font-weight: 700;
 }
 
 @media (max-width: 1100px) {

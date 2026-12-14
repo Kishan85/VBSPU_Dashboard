@@ -435,6 +435,7 @@ const getRemunerationSummary = async (req, res, next) => {
         examinerCode: req.query.examinerCode || req.query.evlCode,
         approvedFrom: req.query.approvedFrom || req.query.fromDate,
         approvedTo: req.query.approvedTo || req.query.toDate,
+        status: req.query.status,
       })
     );
   } catch (err) {

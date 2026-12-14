@@ -34,6 +34,24 @@
     </div>
   </div>
 
+  @if (view() === 'summary') {
+    <div class="status-tabs" role="tablist" aria-label="Remuneration status">
+      @for (tab of statusTabs; track tab.key) {
+        <button
+          type="button"
+          class="btn btn--ghost"
+          role="tab"
+          [class.btn--active]="remStatus() === tab.key"
+          [attr.aria-selected]="remStatus() === tab.key"
+          (click)="setRemStatus(tab.key)"
+        >
+          {{ tab.label }}
+          <span class="status-tabs__count">{{ statusCounts()[tab.key] | number }}</span>
+        </button>
+      }
+    </div>
+  }
+
   @if (view() === 'summary' || view() === 'approval') {
     <section class="spend" aria-label="Expenditure overview">
       <header class="spend__head">
@@ -267,7 +285,7 @@
             <th class="col-num">Gross</th>
             <th class="col-num">TDS</th>
             <th class="col-num">Net Amount</th>
-            @if (view() === 'approval' || view() === 'twf-it') {
+            @if (view() === 'summary' || view() === 'approval' || view() === 'twf-it') {
               <th>Status</th>
             }
             <th>Voucher No</th>
@@ -291,7 +309,7 @@
               <td class="num">{{ item.row.grossAmount | number: '1.2-2' }}</td>
               <td class="num">{{ item.row.tds | number: '1.2-2' }}</td>
               <td class="num num--net">{{ item.row.netAmount | number: '1.2-2' }}</td>
-              @if (view() === 'approval' || view() === 'twf-it') {
+              @if (view() === 'summary' || view() === 'approval' || view() === 'twf-it') {
                 <td>
                   <span class="status" [attr.data-status]="item.row.status">{{ statusLabel(item.row.status) }}</span>
                 </td>
@@ -311,7 +329,7 @@
             <td class="num">{{ tableTotals().grossAmount | number: '1.2-2' }}</td>
             <td class="num">{{ tableTotals().tds | number: '1.2-2' }}</td>
             <td class="num num--net">{{ tableTotals().netAmount | number: '1.2-2' }}</td>
-            @if (view() === 'approval' || view() === 'twf-it') {
+            @if (view() === 'summary' || view() === 'approval' || view() === 'twf-it') {
               <td></td>
             }
             <td></td>

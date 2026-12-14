@@ -9,12 +9,44 @@ const {
   emptyExpenditure,
   buildExpenditureOverview,
 } = require('./remuneration-expenditure.service');
+const examRemunerationService = require('./exam-remuneration.service');
 
 /**
- * Remuneration Summary (PU_2027) — approved remuneration records.
- * Uses GetExaminerRenumerationReport + tbl_ExaminerRemunerationApproval /
- * Proc_ExaminerPaymentList. Portal: Remuneration Summary.
+ * Remuneration Summary (PU_2027).
+ * Summary view = same examiner bill rows as Examiner Remuneration Report
+ * (Pending / Sent to COE / Sent to Account / Approved / All).
+ * Bank Payment List still uses Proc_ExaminerPaymentList.
+ * Approval / TWF use approval SP.
  */
+
+/** Map exam-remuneration report row → summary table row. */
+const mapBillRowToSummary = (r) => ({
+  evlCode: r.evlCode ?? null,
+  examinerName: r.examinerName ?? null,
+  subject: r.subject ?? null,
+  college: r.examinerCollege ?? null,
+  natureOfAppointment: r.natureOfAppointment ?? null,
+  bankAccNo: r.bankAccNo ?? null,
+  ifsc: r.ifsc ?? null,
+  voucherNo: r.voucherNo ?? null,
+  status: r.status ?? null,
+  remark: r.remark ?? null,
+  da: num(r.da),
+  ta: num(r.ta),
+  paperSetter: num(r.paperSetter),
+  remunerationUg: num(r.remunerationUg),
+  remunerationPg: num(r.remunerationPg),
+  remunerationTotal: num(r.remunerationTotal),
+  totalCopiesUg: num(r.totalCopiesUg),
+  totalCopiesPg: num(r.totalCopiesPg),
+  grossAmount: num(r.grossAmount),
+  tds: num(r.tds),
+  twf: num(r.twf),
+  netAmount: num(r.netAmount),
+  approvedOn: null,
+  approvedOnDisplay: null,
+});
+
 
 const clean = (value) => {
   if (value == null) return null;
@@ -177,12 +209,47 @@ const getReport = async (filters = {}) => {
 
   const pool = await getPool3();
 
-  if (view === 'bank-payment' || view === 'summary') {
+  // Summary = Examiner Remuneration Report bill rows (same Pending/COE/Account/Approved/All).
+  if (view === 'summary') {
+    const statusFilter = String(filters.status || 'ALL').trim().toUpperCase() || 'ALL';
+    const billReport = await examRemunerationService.getReport({
+      year: '2027',
+      examinerCode,
+      subject: subject || '',
+      nature: nature || '',
+      status: 'ALL',
+    });
+    // Always return ALL bill rows; UI filters by Pending/COE/Account/Approved tabs
+    // (same counts + amounts as Examiner Remuneration Report).
+    const allBillRows = (billReport.rows || []).map(mapBillRowToSummary);
+    const approvedRows = allBillRows.filter((r) => String(r.status || '').toUpperCase() === 'A');
+    const summary = buildSummary(approvedRows);
+    const expenditure = await buildExpenditureOverview({
+      year: '2027',
+      paidRows: approvedRows,
+    });
+    return {
+      view: 'summary',
+      filters: {
+        subject,
+        nature,
+        examinerCode,
+        approvedFrom: fromDate,
+        approvedTo: toDate,
+        status: statusFilter === 'ALL' ? 'ALL' : statusFilter,
+      },
+      summary,
+      counts: billReport.counts || { P: 0, C: 0, S: 0, A: 0, ALL: allBillRows.length },
+      rows: allBillRows,
+      expenditure,
+      emptyMessage: 'No examiner remuneration records found.',
+    };
+  }
+
+  if (view === 'bank-payment') {
     let rows = await loadPaymentList(pool, { fromDate, toDate, evaluatorCode: examinerCode });
 
-    // Payment list lacks Nature / Remuneration Total — enrich from GetExaminerRenumerationReport
-    // so the summary table matches the portal PDF columns.
-    // Subject column = exact PU_Evaluators_Final.subject (same as Subject dropdown list).
+    // Payment list lacks Nature / Remuneration Total — enrich from GetExaminerRenumerationReport.
     const reportMap = await loadReportMap(pool, { examinerCode, subject: null, nature: null });
     const subjectMap = await loadEvaluatorSubjectMap(
       pool,
@@ -217,17 +284,12 @@ const getReport = async (filters = {}) => {
       rows = rows.filter((r) => matchesText(r, null, nature));
     }
 
-    const summary = buildSummary(rows);
-    const expenditure =
-      view === 'summary'
-        ? await buildExpenditureOverview({ year: '2027', paidRows: rows })
-        : emptyExpenditure();
     return {
-      view: view === 'bank-payment' ? 'bank-payment' : 'summary',
+      view: 'bank-payment',
       filters: { subject, nature, examinerCode, approvedFrom: fromDate, approvedTo: toDate },
-      summary,
+      summary: buildSummary(rows),
       rows,
-      expenditure,
+      expenditure: emptyExpenditure(),
       emptyMessage: 'No approved record found.',
     };
   }
