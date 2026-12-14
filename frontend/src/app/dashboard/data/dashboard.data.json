@@ -113,7 +113,7 @@
           "dense": true
         },
         {
-          "label": "Attendance Verification",
+          "label": "Copies Verified",
           "path": "attendance-verification-summary",
           "icon": "clipboard-list",
           "dense": true

@@ -247,7 +247,7 @@ const getAttendanceVerificationFilters = async (req, res, next) => {
   try {
     res.status(200).json(await attendanceVerificationSummaryService.getFilters({ year: req.query.year }));
   } catch (err) {
-    console.error('Attendance verification filters failed:', err.message);
+    console.error('Copies Verified filters failed:', err.message);
     next(new ApiError(503, 'Dashboard data is temporarily unavailable'));
   }
 };
@@ -267,7 +267,7 @@ const getAttendanceVerificationSummary = async (req, res, next) => {
       })
     );
   } catch (err) {
-    console.error('Attendance verification summary failed:', err.message);
+    console.error('Copies Verified summary failed:', err.message);
     next(new ApiError(503, 'Dashboard data is temporarily unavailable'));
   }
 };
