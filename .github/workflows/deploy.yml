@@ -73,9 +73,25 @@ jobs:
           ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
             DEPLOY_PATH="$DEPLOY_PATH" bash -s << 'EOF'
             set -e
-            mkdir -p "${DEPLOY_PATH}/frontend" "${DEPLOY_PATH}/backend" "${DEPLOY_PATH}/backend/logs"
-            # nginx (www-data) must traverse these dirs
-            chmod 755 /var/www /var/www/html "${DEPLOY_PATH}" "${DEPLOY_PATH}/frontend" 2>/dev/null || true
+            ME="$(whoami)"
+            GRP="$(id -gn)"
+            if [ ! -d "${DEPLOY_PATH}" ]; then
+              # /var/www/html is usually root-owned — first create needs sudo
+              if mkdir -p "${DEPLOY_PATH}/frontend" "${DEPLOY_PATH}/backend/logs" 2>/dev/null; then
+                true
+              else
+                sudo mkdir -p "${DEPLOY_PATH}/frontend" "${DEPLOY_PATH}/backend/logs"
+                sudo chown -R "${ME}:${GRP}" "${DEPLOY_PATH}"
+              fi
+            fi
+            mkdir -p "${DEPLOY_PATH}/frontend" "${DEPLOY_PATH}/backend/logs"
+            # Make sure deploy user can write (folder may have been created as root earlier)
+            if [ ! -w "${DEPLOY_PATH}" ] || [ ! -w "${DEPLOY_PATH}/frontend" ]; then
+              sudo chown -R "${ME}:${GRP}" "${DEPLOY_PATH}"
+            fi
+            chmod 755 "${DEPLOY_PATH}" "${DEPLOY_PATH}/frontend" 2>/dev/null || \
+              sudo chmod 755 "${DEPLOY_PATH}" "${DEPLOY_PATH}/frontend"
+            ls -ld "${DEPLOY_PATH}" "${DEPLOY_PATH}/frontend"
           EOF
 
       - name: Sync frontend build
