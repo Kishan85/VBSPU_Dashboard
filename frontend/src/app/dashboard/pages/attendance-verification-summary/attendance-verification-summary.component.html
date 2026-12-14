@@ -1,17 +1,17 @@
-<section class="page" aria-label="Attendance verification summary" [class.page--busy]="busy()">
+<section class="page" aria-label="Copies Verified summary" [class.page--busy]="busy()">
   @if (busy()) {
     <div class="loader" role="status" aria-live="polite">
       <span class="loader__spin" aria-hidden="true"></span>
-      <p>Loading attendance verification…</p>
+      <p>Loading Copies Verified…</p>
     </div>
   }
 
   <a class="page__link" routerLink="/vc-drilldown">← Back to Dashboard</a>
-  <h1 class="page__title">Attendance Verification Summary</h1>
+  <h1 class="page__title">Copies Verified Summary</h1>
 
   @if (!available() && !busy()) {
     <p class="year-notice" role="status">
-      {{ database() }} has no attendance verification data for {{ year() }} — figures show 0.
+      {{ database() }} has no Copies Verified data for {{ year() }} — figures show 0.
     </p>
   }
 
@@ -232,7 +232,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="12" class="empty">No attendance verification rows for this filter.</td>
+              <td colspan="12" class="empty">No Copies Verified rows for this filter.</td>
             </tr>
           }
         </tbody>

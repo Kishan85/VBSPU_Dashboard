@@ -69,7 +69,7 @@ export const routes: Routes = [
       {
         path: 'attendance-verification-summary',
         component: AttendanceVerificationSummaryComponent,
-        title: 'Attendance Verification Summary – VBSPU Dashboard'
+        title: 'Copies Verified Summary – VBSPU Dashboard'
       },
       {
         path: 'top-centre-meeting-wise',
