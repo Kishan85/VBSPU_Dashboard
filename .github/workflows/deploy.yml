@@ -59,6 +59,7 @@ jobs:
           ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s << EOF
             set -e
             cd "${{ secrets.DEPLOY_PATH }}/backend"
+            mkdir -p logs
             npm ci --omit=dev
             # Keep daemon in sync with local CLI (avoids stale PID / version mismatch).
             pm2 update || true
@@ -66,4 +67,5 @@ jobs:
             pm2 delete vbspu-api 2>/dev/null || true
             pm2 start ecosystem.config.cjs --update-env
             pm2 save
+            pm2 describe vbspu-api | head -n 40
           EOF

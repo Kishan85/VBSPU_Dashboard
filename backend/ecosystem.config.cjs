@@ -1,9 +1,12 @@
+const path = require('path');
+
 module.exports = {
   apps: [
     {
       name: 'vbspu-api',
       script: 'src/server.js',
-      cwd: '/var/www/html/dashboard.vbspuresult.org.in/backend',
+      // Always the folder that contains this file (works for any DEPLOY_PATH).
+      cwd: __dirname,
       exec_mode: 'fork',
       instances: 1,
       autorestart: true,
@@ -21,6 +24,9 @@ module.exports = {
         WARMUP_ON_START: 'off',
         WARMUP_DELAY_MS: '15000',
       },
+      error_file: path.join(__dirname, 'logs', 'pm2-error.log'),
+      out_file: path.join(__dirname, 'logs', 'pm2-out.log'),
+      merge_logs: true,
     },
   ],
 };
