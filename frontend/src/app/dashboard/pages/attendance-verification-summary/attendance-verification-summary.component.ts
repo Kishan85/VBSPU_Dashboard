@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
-import { upcomingExamDates } from '../../data/exam-dates';
+import { allExamDates } from '../../data/exam-dates';
 import { DashboardStore } from '../../data/dashboard-store.service';
 
 interface SummaryCards {
@@ -166,7 +166,7 @@ export class AttendanceVerificationSummaryComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.available.set(res.available !== false);
-          this.examDates.set(upcomingExamDates(res.examDates ?? []));
+          this.examDates.set(allExamDates(res.examDates ?? []));
           this.verifiedDates.set(res.verifiedDates ?? []);
           this.filters.examDate = '';
           this.loadingFilters.set(false);

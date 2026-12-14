@@ -40,72 +40,148 @@
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 12px 14px;
-  padding: 16px;
+  gap: 12px;
+  padding: 14px 16px;
   margin-bottom: 16px;
   border: 1px solid var(--color-border-panel);
   border-radius: 8px;
   background: #f8fafc;
 }
 
+.filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 12px;
+}
+
 .field {
+  flex: 1 1 150px;
+  min-width: 0;
   display: grid;
   gap: 6px;
   font-size: 13px;
+  font-weight: 600;
   color: var(--color-text-secondary);
+}
 
-  input,
-  select {
-    width: 100%;
-    padding: 8px 10px;
-    border: 1px solid #c5cdd8;
-    border-radius: 6px;
-    background: #fff;
-    font: inherit;
-    color: var(--color-text-primary);
-  }
+.field--top {
+  flex: 0 1 120px;
+  max-width: 140px;
 }
 
 .field--search {
-  grid-column: span 2;
+  flex: 1.4 1 220px;
 }
 
-.field__date--exam {
+.field__control {
+  width: 100%;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid #c5cdd8;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.field__control--exam {
   border-color: #2563eb;
   background: #eff6ff;
   box-shadow: 0 0 0 1px #93c5fd;
 }
 
-.exam-dates {
-  grid-column: 1 / -1;
-  display: grid;
+.filters__actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding-top: 4px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  min-width: 88px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.btn:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn--search {
+  background: #1f4b7a;
+  color: #fff;
+}
+
+.btn--reset {
+  background: #ea580c;
+  color: #fff;
+}
+
+.btn--excel {
+  background: #15803d;
+  color: #fff;
+}
+
+.btn--print {
+  background: #2563eb;
+  color: #fff;
+}
+
+.exam-dates {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+  padding-top: 10px;
   border-top: 1px dashed #d5dbe3;
 }
 
 .exam-dates__label {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-text-secondary);
+  white-space: nowrap;
 }
 
 .exam-dates__list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
 }
 
 .exam-date-chip {
+  flex: 0 0 auto;
   border: 1px solid #93c5fd;
   background: #eff6ff;
   color: #1d4ed8;
   border-radius: 999px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -122,47 +198,6 @@
 .exam-date-chip:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.filters__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-}
-
-.btn {
-  border: 0;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn--search {
-  background: #5b21b6;
-  color: #fff;
-}
-
-.btn--reset {
-  background: #c2410c;
-  color: #fff;
-}
-
-.btn--excel {
-  background: #2e7d32;
-  color: #fff;
-}
-
-.btn--print {
-  background: #1d4ed8;
-  color: #fff;
 }
 
 .kpis {
@@ -316,15 +351,26 @@
     grid-template-columns: 1fr;
   }
 
-  .field--search {
-    grid-column: span 1;
+  .field--top {
+    max-width: none;
+  }
+
+  .filters__actions {
+    width: 100%;
+  }
+
+  .filters__actions .btn {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .exam-dates {
+    grid-template-columns: 1fr;
   }
 }
 
 @media print {
   .page__link,
-  .filters,
-  .filters__actions {
+  .filters {
     display: none !important;
   }
 

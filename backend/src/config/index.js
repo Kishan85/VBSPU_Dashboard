@@ -4,6 +4,12 @@ module.exports = {
   env: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4200',
+  /** Allow http://192.168.x.x:4200 etc. Default on in development only. */
+  allowLanCors: parseBool(process.env.ALLOW_LAN_CORS, (process.env.NODE_ENV || 'development') !== 'production'),
+  /** Express trust proxy hops (0 = off). Use 1 behind a single reverse proxy. */
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  /** Max JSON / form body size for API requests. */
+  bodyLimit: process.env.BODY_LIMIT || '64kb',
   db: {
     server: process.env.DB_HOST,
     port: Number(process.env.DB_PORT) || 1433,
@@ -70,4 +76,21 @@ function parseWarmup(value, nodeEnv) {
   if (raw === 'off' || raw === 'false' || raw === '0' || raw === 'no') return 'off';
   // Production must not hammer SQL on every PM2 restart.
   return String(nodeEnv || '').toLowerCase() === 'production' ? 'off' : 'core';
+}
+
+function parseBool(value, fallback) {
+  if (value === undefined || value === null || String(value).trim() === '') return fallback;
+  const raw = String(value).trim().toLowerCase();
+  if (raw === 'true' || raw === '1' || raw === 'yes' || raw === 'on') return true;
+  if (raw === 'false' || raw === '0' || raw === 'no' || raw === 'off') return false;
+  return fallback;
+}
+
+function parseTrustProxy(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return false;
+  const raw = String(value).trim().toLowerCase();
+  if (raw === 'true' || raw === 'yes' || raw === 'on') return 1;
+  if (raw === 'false' || raw === 'no' || raw === 'off' || raw === '0') return false;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : false;
 }

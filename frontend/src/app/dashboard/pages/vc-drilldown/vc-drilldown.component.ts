@@ -177,7 +177,7 @@ export class VcDrilldownComponent implements OnInit {
         link: '/copy-scan-status'
       },
       {
-        label: 'Attendance present',
+        label: 'Copies Verified',
         value: a?.totalPresent ?? 0,
         hint: a ? `${pct(a.totalPresent, a.totalAttendance)} of ${fmt(a.totalAttendance)}` : '—',
         tone: 'violet',

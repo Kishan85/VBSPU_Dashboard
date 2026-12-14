@@ -7,6 +7,13 @@ const { createToken, readToken } = require('../utils/token');
  * Login against the accounts in AUTH_USERS (backend/.env). Nothing is read from or written to
  * the database. Without AUTH_SECRET a random secret is used, so logins end when the API restarts.
  */
+if (config.env === 'production' && !config.auth.secret) {
+  throw new Error('AUTH_SECRET is required in production. Set a long random value in backend/.env');
+}
+if (config.env === 'production' && !config.auth.users.length) {
+  throw new Error('AUTH_USERS is empty in production. Add accounts with `npm run add-user`.');
+}
+
 const secret = config.auth.secret || crypto.randomBytes(32).toString('hex');
 if (!config.auth.secret) {
   console.warn('AUTH_SECRET is not set; using a temporary secret (everyone is logged out on restart).');

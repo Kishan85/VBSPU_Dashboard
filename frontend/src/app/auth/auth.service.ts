@@ -12,7 +12,10 @@ export interface Session {
 
 const STORAGE_KEY = 'vbspu.session';
 
-/** Login state; the session is kept in localStorage so a reload stays signed in until it expires. */
+/**
+ * Login state. Session lives in sessionStorage (tab-scoped) so a shared PC
+ * does not keep the token after the browser tab is closed.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -30,7 +33,9 @@ export class AuthService {
       tap((session) => {
         this.session.set(session);
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+          sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+          // Drop any older localStorage copy from previous builds.
+          localStorage.removeItem(STORAGE_KEY);
         } catch {
           // Storage can be unavailable (private mode); the session then lasts until reload.
         }
@@ -42,6 +47,7 @@ export class AuthService {
   logout(): void {
     this.session.set(null);
     try {
+      sessionStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Nothing stored.
@@ -52,8 +58,17 @@ export class AuthService {
 
 function readStoredSession(): Session | null {
   try {
-    const session = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Session | null;
-    return session && typeof session.token === 'string' && session.expiresAt > Date.now() ? session : null;
+    const raw = sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY);
+    const session = JSON.parse(raw ?? 'null') as Session | null;
+    if (!session || typeof session.token !== 'string' || !(session.expiresAt > Date.now())) {
+      return null;
+    }
+    // Migrate legacy localStorage sessions into sessionStorage once.
+    if (!sessionStorage.getItem(STORAGE_KEY)) {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+      localStorage.removeItem(STORAGE_KEY);
+    }
+    return session;
   } catch {
     return null;
   }

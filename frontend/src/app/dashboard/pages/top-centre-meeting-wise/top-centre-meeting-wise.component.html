@@ -3,82 +3,84 @@
   <h1 class="page__title">Major Examination Centres</h1>
 
   <form class="filters" (ngSubmit)="search()">
-    <label class="field">
-      <span>Exam Date</span>
-      <input
-        type="date"
-        name="examDate"
-        class="field__date"
-        [class.field__date--exam]="isExamDate(filters.examDate)"
-        [ngModel]="filters.examDate"
-        (ngModelChange)="onExamDateChange($event)"
-        [min]="dateMin()"
-        [max]="dateMax()"
-        [disabled]="loadingMeta()"
-        list="exam-date-options"
-      />
-      <datalist id="exam-date-options">
-        @for (d of dates(); track d) {
-          <option [value]="d">{{ displayDate(d) }}</option>
-        }
-      </datalist>
-    </label>
+    <div class="filters__row">
+      <label class="field">
+        <span>Exam Date</span>
+        <select
+          name="examDate"
+          class="field__control"
+          [class.field__control--exam]="isExamDate(filters.examDate)"
+          [ngModel]="filters.examDate"
+          (ngModelChange)="onExamDateChange($event)"
+          [disabled]="loadingMeta()"
+        >
+          @if (!dates().length) {
+            <option value="">No dates</option>
+          }
+          @for (d of dates(); track d) {
+            <option [value]="d">{{ displayDate(d) }}</option>
+          }
+        </select>
+      </label>
 
-    <label class="field">
-      <span>College Type</span>
-      <select
-        name="collegeType"
-        [ngModel]="filters.collegeType"
-        (ngModelChange)="onCollegeTypeChange($event)"
-        [disabled]="loadingMeta()"
-      >
-        @for (t of collegeTypes(); track t.collegeType) {
-          <option [value]="t.collegeType">{{ t.collegeType }}</option>
-        }
-      </select>
-    </label>
+      <label class="field">
+        <span>College Type</span>
+        <select
+          name="collegeType"
+          class="field__control"
+          [ngModel]="filters.collegeType"
+          (ngModelChange)="onCollegeTypeChange($event)"
+          [disabled]="loadingMeta()"
+        >
+          @for (t of collegeTypes(); track t.collegeType) {
+            <option [value]="t.collegeType">{{ t.collegeType }}</option>
+          }
+        </select>
+      </label>
 
-    <label class="field">
-      <span>Top Centres</span>
-      <input
-        type="number"
-        name="top"
-        min="1"
-        max="200"
-        [(ngModel)]="filters.top"
-        (change)="search()"
-        placeholder="10"
-      />
-    </label>
+      <label class="field field--top">
+        <span>Top Centres</span>
+        <input
+          type="number"
+          name="top"
+          class="field__control"
+          min="1"
+          max="200"
+          [(ngModel)]="filters.top"
+          (change)="search()"
+          placeholder="10"
+        />
+      </label>
 
-    <label class="field field--search">
-      <span>Search</span>
-      <input
-        type="text"
-        name="tableSearch"
-        class="field__control"
-        [value]="searchQuery()"
-        (input)="onSearchChange($any($event.target).value)"
-        placeholder="Search centre, district, meeting…"
-        autocomplete="off"
-        spellcheck="false"
-      />
-    </label>
+      <label class="field field--search">
+        <span>Search</span>
+        <input
+          type="text"
+          name="tableSearch"
+          class="field__control"
+          [value]="searchQuery()"
+          (input)="onSearchChange($any($event.target).value)"
+          placeholder="Search centre, district, meeting…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
 
-    <div class="filters__actions">
-      <button type="submit" class="btn btn--search" [disabled]="loading() || loadingMeta()">Search</button>
-      <button type="button" class="btn btn--reset" (click)="reset()" [disabled]="loading()">Reset</button>
-      <button type="button" class="btn btn--excel" (click)="exportExcel()" [disabled]="!filteredRows().length">
-        Export to Excel
-      </button>
-      <button type="button" class="btn btn--print" (click)="print()" [disabled]="!filteredRows().length">
-        Print
-      </button>
+      <div class="filters__actions">
+        <button type="submit" class="btn btn--search" [disabled]="loading() || loadingMeta()">Search</button>
+        <button type="button" class="btn btn--reset" (click)="reset()" [disabled]="loading()">Reset</button>
+        <button type="button" class="btn btn--excel" (click)="exportExcel()" [disabled]="!filteredRows().length">
+          Export Excel
+        </button>
+        <button type="button" class="btn btn--print" (click)="print()" [disabled]="!filteredRows().length">
+          Print
+        </button>
+      </div>
     </div>
 
     @if (dates().length) {
       <div class="exam-dates" aria-label="Available exam dates">
-        <span class="exam-dates__label">Exam dates</span>
+        <span class="exam-dates__label">Quick dates</span>
         <div class="exam-dates__list">
           @for (d of dates(); track d) {
             <button

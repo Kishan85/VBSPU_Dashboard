@@ -14,6 +14,10 @@ const hashPassword = (password) => {
 
 /** Constant-time check of a password against a stored hash; false for malformed hashes. */
 const verifyPassword = (password, stored) => {
+  // Cap length before scrypt to avoid CPU DoS from huge payloads.
+  if (typeof password !== 'string' || password.length === 0 || password.length > 128) {
+    return false;
+  }
   const [scheme, saltHex, hashHex] = String(stored).split(':');
   if (scheme !== 'scrypt' || !saltHex || !hashHex) {
     return false;

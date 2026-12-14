@@ -14,7 +14,15 @@ const createToken = (payload, secret) => {
 
 /** The payload of a valid, unexpired token; otherwise null. */
 const readToken = (token, secret) => {
-  const [body, signature] = String(token).split('.');
+  const raw = String(token || '');
+  if (!raw || raw.length > 4096) {
+    return null;
+  }
+  const parts = raw.split('.');
+  if (parts.length !== 2) {
+    return null;
+  }
+  const [body, signature] = parts;
   if (!body || !signature) {
     return null;
   }
@@ -25,7 +33,13 @@ const readToken = (token, secret) => {
   }
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    return typeof payload.exp === 'number' && payload.exp > Date.now() ? payload : null;
+    if (!payload || typeof payload.email !== 'string' || typeof payload.exp !== 'number') {
+      return null;
+    }
+    if (payload.email.length > 254 || payload.exp <= Date.now()) {
+      return null;
+    }
+    return payload;
   } catch {
     return null;
   }

@@ -43,11 +43,28 @@ export class LoginComponent {
     });
   }
 
-  /** Only same-site paths are followed after login. Default: Dashboard. */
+  /** Only same-site relative paths are followed after login (blocks open redirects). */
   private returnUrl(): string {
-    const url = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/vc-drilldown';
-    if (url === '/' || url === '') return '/vc-drilldown';
-    return url.startsWith('/') && !url.startsWith('//') ? url : '/vc-drilldown';
+    const raw = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/vc-drilldown';
+    let url = raw;
+    try {
+      url = decodeURIComponent(raw);
+    } catch {
+      return '/vc-drilldown';
+    }
+    if (
+      !url ||
+      url === '/' ||
+      !url.startsWith('/') ||
+      url.startsWith('//') ||
+      url.includes('\\') ||
+      url.includes('@') ||
+      /[\s<>"']/.test(url) ||
+      /^\/[a-z]+:/i.test(url)
+    ) {
+      return '/vc-drilldown';
+    }
+    return url;
   }
 }
 

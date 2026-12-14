@@ -1,0 +1,34 @@
+dashboard.vbspuresult.org.in — one-time server setup
+====================================================
+
+1) DNS
+   A/CNAME: dashboard.vbspuresult.org.in → this server IP
+
+2) Folders
+   sudo mkdir -p /var/www/html/dashboard.vbspuresult.org.in/{frontend,backend}
+   # Copy/migrate from old path if needed:
+   #   /var/www/html/vbspu-dashboard.demoquaeretech.in/
+
+3) Backend .env (on server only — never commit)
+   NODE_ENV=production
+   PORT=5060
+   CORS_ORIGIN=https://dashboard.vbspuresult.org.in
+   ALLOW_LAN_CORS=false
+   TRUST_PROXY=1
+   AUTH_SECRET=...
+   AUTH_USERS=...
+   (+ DB_* same as current production)
+
+4) Nginx
+   sudo cp deploy/nginx-vbspu-dashboard.conf /etc/nginx/sites-available/dashboard.vbspuresult.org.in
+   sudo ln -sf /etc/nginx/sites-available/dashboard.vbspuresult.org.in /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo certbot --nginx -d dashboard.vbspuresult.org.in
+
+5) GitHub Actions secrets
+   DEPLOY_PATH=/var/www/html/dashboard.vbspuresult.org.in
+   (SSH_HOST / SSH_USER / SSH_PRIVATE_KEY can stay the same)
+
+6) Deploy
+   Push branch: deploy/dashboard-vbspuresult
+   Or run workflow_dispatch on that branch / main.
