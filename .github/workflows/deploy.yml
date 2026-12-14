@@ -1,9 +1,14 @@
 name: Deploy VBSPU Dashboard
 
+# Two live hosts — branch picks the target:
+#   main | deploy/demoquaeretech     → http://vbspu-dashboard.demoquaeretech.in  (port 5060)
+#   deploy/dashboard-vbspuresult     → https://dashboard.vbspuresult.org.in      (port 5061)
+
 on:
   push:
     branches:
       - main
+      - deploy/demoquaeretech
       - deploy/dashboard-vbspuresult
   workflow_dispatch:
 
@@ -14,6 +19,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Resolve deploy target from branch
+        id: target
+        run: |
+          BRANCH="${{ github.ref_name }}"
+          case "$BRANCH" in
+            deploy/dashboard-vbspuresult)
+              echo "path=/var/www/html/dashboard.vbspuresult.org.in" >> "$GITHUB_OUTPUT"
+              echo "pm2_name=vbspu-api-vbspuresult" >> "$GITHUB_OUTPUT"
+              echo "label=dashboard.vbspuresult.org.in" >> "$GITHUB_OUTPUT"
+              ;;
+            main|deploy/demoquaeretech)
+              echo "path=/var/www/html/vbspu-dashboard.demoquaeretech.in" >> "$GITHUB_OUTPUT"
+              echo "pm2_name=vbspu-api-demo" >> "$GITHUB_OUTPUT"
+              echo "label=vbspu-dashboard.demoquaeretech.in" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported branch for deploy: $BRANCH" >&2
+              exit 1
+              ;;
+          esac
+          echo "Deploy target: $(grep path "$GITHUB_OUTPUT" | cut -d= -f2-)"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -38,34 +65,48 @@ jobs:
           ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
 
       - name: Sync frontend build
+        env:
+          DEPLOY_PATH: ${{ steps.target.outputs.path }}
         run: |
+          echo "Syncing frontend → $DEPLOY_PATH (${{ steps.target.outputs.label }})"
           rsync -avz --delete \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             frontend/dist/vbspu-dashboard/browser/ \
-            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/frontend/"
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${DEPLOY_PATH}/frontend/"
 
       - name: Sync backend
+        env:
+          DEPLOY_PATH: ${{ steps.target.outputs.path }}
         run: |
           rsync -avz --delete \
             --exclude '.env' \
             --exclude 'node_modules' \
             --exclude '.cache' \
+            --exclude 'logs' \
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
             backend/ \
-            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/backend/"
+            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${DEPLOY_PATH}/backend/"
 
       - name: Install backend deps & restart PM2
+        env:
+          DEPLOY_PATH: ${{ steps.target.outputs.path }}
+          PM2_APP_NAME: ${{ steps.target.outputs.pm2_name }}
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" bash -s << EOF
+          ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            DEPLOY_PATH="$DEPLOY_PATH" PM2_APP_NAME="$PM2_APP_NAME" bash -s << 'EOF'
             set -e
-            cd "${{ secrets.DEPLOY_PATH }}/backend"
+            cd "${DEPLOY_PATH}/backend"
             mkdir -p logs
             npm ci --omit=dev
-            # Keep daemon in sync with local CLI (avoids stale PID / version mismatch).
             pm2 update || true
-            # delete+start is more reliable than restart when PM2 has a ghost PID.
-            pm2 delete vbspu-api 2>/dev/null || true
+            # Only restart THIS host's process — leave the other domain's API running.
+            export PM2_APP_NAME
+            pm2 delete "${PM2_APP_NAME}" 2>/dev/null || true
+            # Clear legacy single-app name on first dual-host rollout (demo only).
+            if [ "${PM2_APP_NAME}" = "vbspu-api-demo" ]; then
+              pm2 delete vbspu-api 2>/dev/null || true
+            fi
             pm2 start ecosystem.config.cjs --update-env
             pm2 save
-            pm2 describe vbspu-api | head -n 40
+            pm2 describe "${PM2_APP_NAME}" | head -n 40
           EOF
