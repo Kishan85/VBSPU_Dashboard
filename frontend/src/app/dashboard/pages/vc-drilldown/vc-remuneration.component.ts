@@ -157,8 +157,9 @@ export class VcRemunerationComponent {
       {
         key: 'pending' as const,
         label: 'Pending Payment',
-        value: rupees(Math.max(0, (e?.actualExpenditure ?? 0) - gross)),
-        hint: 'Actual − Total Paid',
+        // Actual is copy-rem only; do not subtract Gross (includes DA/TA).
+        value: rupees(e?.pendingPayment ?? Math.max(0, (e?.actualExpenditure ?? 0) - paidCopy)),
+        hint: 'Actual − Paid copy rem',
         tone: 'amber'
       },
       {
@@ -283,72 +284,67 @@ export class VcRemunerationComponent {
       const daUg = b?.actualDaUg ?? 0;
       const daPg = b?.actualDaPg ?? 0;
       const formulaDa = b?.actualDa ?? daUg + daPg;
-      const pending = Math.max(0, (e?.actualExpenditure ?? 0) - gross);
+      const pending =
+        e?.pendingPayment ?? Math.max(0, (e?.actualExpenditure ?? 0) - paidCopy);
       return {
-        title: 'Budget · Actual · Paid · Pending',
-        sub: `Expected DA = evaluated copies formula (UG÷${ugDaUnit}×₹${daRate}, PG÷${pgDaUnit}×₹${daRate}). Paid DA = amount on approved payment bills.`,
-        pills: [
-          { kicker: 'Copy rem (Paid)', amount: paidCopy, meta: `UG ${rupees(paidUg)} · PG ${rupees(paidPg)}`, tone: 'ug' as const },
+        title: 'Total Paid · Expected DA vs Paid DA',
+        sub: 'Expected DA = formula on evaluated copies (not paid). Paid DA / TA / Gross = from approved bills.',
+        sections: [
           {
-            kicker: 'Expected UG DA',
-            amount: daUg,
-            meta: `Not paid yet · copies ÷ ${ugDaUnit} × ₹${daRate}`,
-            tone: 'ug' as const
+            title: 'Expected DA',
+            hint: `Estimate · UG÷${ugDaUnit}×₹${daRate} · PG÷${pgDaUnit}×₹${daRate}`,
+            pills: [
+              { kicker: 'Expected UG DA', amount: daUg, meta: `copies ÷ ${ugDaUnit} × ₹${daRate}`, tone: 'ug' as const },
+              { kicker: 'Expected PG DA', amount: daPg, meta: `copies ÷ ${pgDaUnit} × ₹${daRate}`, tone: 'pg' as const },
+              { kicker: 'Expected DA total', amount: formulaDa, meta: 'Not paid · estimate only', tone: 'total' as const }
+            ]
           },
           {
-            kicker: 'Expected PG DA',
-            amount: daPg,
-            meta: `Not paid yet · copies ÷ ${pgDaUnit} × ₹${daRate}`,
-            tone: 'pg' as const
-          },
-          {
-            kicker: 'Expected DA (total)',
-            amount: formulaDa,
-            meta: 'Estimated DA on all evaluated copies',
-            tone: 'pg' as const
-          },
-          {
-            kicker: 'Paid DA (bill)',
-            amount: da,
-            meta: 'Actually paid · from approved payment bills',
-            tone: 'ug' as const
-          },
-          { kicker: 'TA (paid)', amount: ta, meta: 'Travel allowance from bills', tone: 'ug' as const },
-          { kicker: 'Paid DA + TA', amount: da + ta, meta: 'Paid DA + TA from bills', tone: 'pg' as const },
-          { kicker: 'Gross (Paid)', amount: gross, meta: 'Copy rem + Paid DA + TA', tone: 'total' as const }
+            title: 'Paid (from bills)',
+            hint: 'Actually paid on approved payment bills',
+            pills: [
+              { kicker: 'Copy rem', amount: paidCopy, meta: `UG ${rupees(paidUg)} · PG ${rupees(paidPg)}`, tone: 'ug' as const },
+              { kicker: 'Paid DA', amount: da, meta: 'From approved bills', tone: 'pg' as const },
+              { kicker: 'Paid TA', amount: ta, meta: 'Travel allowance', tone: 'ug' as const },
+              { kicker: 'Paid DA + TA', amount: da + ta, meta: 'Allowances paid', tone: 'pg' as const },
+              { kicker: 'Gross paid', amount: gross, meta: 'Copy rem + Paid DA + TA', tone: 'total' as const }
+            ]
+          }
         ],
+        pills: [],
         bar: [
+          { name: 'Expected DA', value: formulaDa, color: '#ea580c' },
+          { name: 'Paid DA', value: da, color: '#15803d' },
+          { name: 'Paid TA', value: ta, color: '#ca8a04' },
+          { name: 'Copy rem', value: paidCopy, color: '#16a34a' },
+          { name: 'Gross paid', value: gross, color: '#7c3aed' }
+        ],
+        barCompare: [
           { name: 'Total Budget', value: e?.totalBudget ?? 0, color: '#1f4b7a' },
           { name: 'Actual Expenditure', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
-          { name: 'Copy rem (Paid)', value: paidCopy, color: '#16a34a' },
-          { name: 'Expected UG DA', value: daUg, color: '#ea580c' },
-          { name: 'Expected PG DA', value: daPg, color: '#d97706' },
-          { name: 'Expected DA (total)', value: formulaDa, color: '#c2410c' },
-          { name: 'Paid DA (bill)', value: da, color: '#15803d' },
-          { name: 'TA (paid)', value: ta, color: '#ca8a04' },
-          { name: 'Gross (Paid)', value: gross, color: '#7c3aed' },
+          { name: 'Gross paid', value: gross, color: '#16a34a' },
           { name: 'Pending Payment', value: pending, color: '#b45309' }
         ],
         pie: [
-          { name: 'UG', value: paidUg },
-          { name: 'PG', value: paidPg },
-          { name: 'DA', value: da },
-          { name: 'TA', value: ta }
+          { name: 'UG rem', value: paidUg },
+          { name: 'PG rem', value: paidPg },
+          { name: 'Paid DA', value: da },
+          { name: 'Paid TA', value: ta }
         ],
         pieCenter: rupees(gross),
         pieSub: 'Paid',
-        pieColors: ['#2563eb', '#6d28d9', '#ea580c', '#d97706']
+        pieColors: ['#2563eb', '#6d28d9', '#15803d', '#ca8a04']
       };
     }
 
     if (focus === 'pending') {
       return {
         title: 'Pending Payment',
-        sub: 'Pending = Actual Expenditure − Total Paid (copy rem)',
+        sub: 'Pending = Actual Expenditure − Approved paid copy rem (not Gross / DA-TA)',
         pills: [
           { kicker: 'Actual', amount: e?.actualExpenditure ?? 0, meta: 'Evaluated × rates', tone: 'ug' as const },
-          { kicker: 'Paid', amount: e?.totalPaid ?? 0, meta: 'Copy rem', tone: 'pg' as const },
-          { kicker: 'Pending', amount: e?.pendingPayment ?? 0, meta: 'Actual − Paid', tone: 'total' as const }
+          { kicker: 'Paid copy rem', amount: e?.totalPaid ?? 0, meta: 'Approved bank payments', tone: 'pg' as const },
+          { kicker: 'Pending', amount: e?.pendingPayment ?? 0, meta: 'Actual − Paid copy rem', tone: 'total' as const }
         ],
         bar: [
           { name: 'Actual', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
@@ -416,6 +412,13 @@ export class VcRemunerationComponent {
   protected readonly spendDetailBarOptions = computed((): EChartsOption => {
     const d = this.spendDetail();
     return spendBarOptions(d?.bar ?? [{ name: '—', value: 0, color: '#94a3b8' }]);
+  });
+
+  protected readonly spendDetailCompareOptions = computed((): EChartsOption => {
+    const d = this.spendDetail() as { barCompare?: { name: string; value: number; color: string }[] } | null;
+    const items = d?.barCompare;
+    if (!items?.length) return {};
+    return spendBarOptions(items);
   });
 
   protected readonly spendDetailPieOptions = computed((): EChartsOption => {

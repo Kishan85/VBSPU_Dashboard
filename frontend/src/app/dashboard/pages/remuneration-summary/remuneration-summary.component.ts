@@ -285,8 +285,9 @@ export class RemunerationSummaryComponent implements OnInit {
       {
         key: 'pending' as const,
         label: 'Pending Payment',
-        value: Math.max(0, (e?.actualExpenditure ?? 0) - gross),
-        hint: this.view() === 'summary' ? `Actual − ${paidLabel}` : 'Actual − Total Paid',
+        // Actual is copy-rem only; do not subtract Gross (includes DA/TA) or All-status bills.
+        value: e?.pendingPayment ?? Math.max(0, (e?.actualExpenditure ?? 0) - (e?.totalPaid ?? 0)),
+        hint: 'Actual − Paid copy rem (approved)',
         tone: 'amber'
       },
       {
@@ -423,89 +424,87 @@ export class RemunerationSummaryComponent implements OnInit {
       const daUg = b?.actualDaUg ?? 0;
       const daPg = b?.actualDaPg ?? 0;
       const formulaDa = b?.actualDa ?? daUg + daPg;
-      const pending = Math.max(0, (e?.actualExpenditure ?? 0) - gross);
-      const billDaLabel = this.remStatus() === 'A' ? 'Paid DA (bill)' : `DA (${statusName})`;
-      const billTaLabel = this.remStatus() === 'A' ? 'TA (paid)' : `TA (${statusName})`;
-      const grossLabel = this.remStatus() === 'A' ? 'Gross (Paid)' : `Gross (${statusName})`;
+      const pending =
+        e?.pendingPayment ?? Math.max(0, (e?.actualExpenditure ?? 0) - (e?.totalPaid ?? 0));
+      const billDaLabel = this.remStatus() === 'A' ? 'Paid DA' : `DA (${statusName})`;
+      const billTaLabel = this.remStatus() === 'A' ? 'Paid TA' : `TA (${statusName})`;
+      const grossLabel = this.remStatus() === 'A' ? 'Gross paid' : `Gross (${statusName})`;
       return {
-        title: `Budget · Actual · ${statusName}`,
-        sub: `Figures follow the ${statusName} tab (${this.filteredRows().length} examiners). Expected DA = evaluated copies formula. Bill DA/TA = rows in this tab.`,
-        pills: [
+        title: `Total Paid · Expected DA vs ${statusName}`,
+        sub: `${statusName} tab · ${this.filteredRows().length} examiners. Expected DA = formula (not paid). Bill amounts = this tab only.`,
+        sections: [
           {
-            kicker: `Copy rem (${statusName})`,
-            amount: paidCopy,
-            meta: `UG ₹ ${inr(paidUg)} · PG ₹ ${inr(paidPg)}`,
-            tone: 'ug' as const
+            title: 'Expected DA',
+            hint: `Estimate · UG÷${ugDaUnit}×₹${daRate} · PG÷${pgDaUnit}×₹${daRate}`,
+            pills: [
+              { kicker: 'Expected UG DA', amount: daUg, meta: `eval ÷ ${ugDaUnit} × ₹${daRate}`, tone: 'ug' as const },
+              { kicker: 'Expected PG DA', amount: daPg, meta: `eval ÷ ${pgDaUnit} × ₹${daRate}`, tone: 'pg' as const },
+              { kicker: 'Expected DA total', amount: formulaDa, meta: 'Not paid · estimate only', tone: 'total' as const }
+            ]
           },
           {
-            kicker: 'Expected UG DA',
-            amount: daUg,
-            meta: `All eval copies ÷ ${ugDaUnit} × ₹${daRate}`,
-            tone: 'ug' as const
-          },
-          {
-            kicker: 'Expected PG DA',
-            amount: daPg,
-            meta: `All eval copies ÷ ${pgDaUnit} × ₹${daRate}`,
-            tone: 'pg' as const
-          },
-          {
-            kicker: 'Expected DA (total)',
-            amount: formulaDa,
-            meta: 'Estimated DA on all evaluated copies',
-            tone: 'pg' as const
-          },
-          {
-            kicker: billDaLabel,
-            amount: da,
-            meta: `From ${statusName.toLowerCase()} bills in this tab`,
-            tone: 'ug' as const
-          },
-          { kicker: billTaLabel, amount: ta, meta: `Travel allowance · ${statusName}`, tone: 'ug' as const },
-          { kicker: `DA + TA (${statusName})`, amount: da + ta, meta: 'Bill DA + TA for this tab', tone: 'pg' as const },
-          { kicker: grossLabel, amount: gross, meta: 'Copy rem + DA + TA for this tab', tone: 'total' as const }
+            title: `${statusName} (from bills)`,
+            hint: `Amounts from ${statusName.toLowerCase()} rows in this tab`,
+            pills: [
+              {
+                kicker: `Copy rem`,
+                amount: paidCopy,
+                meta: `UG ₹ ${inr(paidUg)} · PG ₹ ${inr(paidPg)}`,
+                tone: 'ug' as const
+              },
+              { kicker: billDaLabel, amount: da, meta: `${statusName} bills`, tone: 'pg' as const },
+              { kicker: billTaLabel, amount: ta, meta: `Travel · ${statusName}`, tone: 'ug' as const },
+              { kicker: `DA + TA`, amount: da + ta, meta: 'Allowances for this tab', tone: 'pg' as const },
+              { kicker: grossLabel, amount: gross, meta: 'Copy rem + DA + TA', tone: 'total' as const }
+            ]
+          }
         ],
+        pills: [],
         bar: [
-          { name: 'Total Budget', value: e?.totalBudget ?? 0, color: '#1f4b7a' },
-          { name: 'Actual Expenditure', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
-          { name: `Copy rem (${statusName})`, value: paidCopy, color: '#16a34a' },
-          { name: 'Expected UG DA', value: daUg, color: '#ea580c' },
-          { name: 'Expected PG DA', value: daPg, color: '#d97706' },
-          { name: 'Expected DA (total)', value: formulaDa, color: '#c2410c' },
+          { name: 'Expected DA', value: formulaDa, color: '#ea580c' },
           { name: billDaLabel, value: da, color: '#15803d' },
           { name: billTaLabel, value: ta, color: '#ca8a04' },
-          { name: grossLabel, value: gross, color: '#7c3aed' },
+          { name: 'Copy rem', value: paidCopy, color: '#16a34a' },
+          { name: grossLabel, value: gross, color: '#7c3aed' }
+        ],
+        barCompare: [
+          { name: 'Total Budget', value: e?.totalBudget ?? 0, color: '#1f4b7a' },
+          { name: 'Actual Expenditure', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
+          { name: grossLabel, value: gross, color: '#16a34a' },
           { name: 'Pending Payment', value: pending, color: '#b45309' }
         ],
         pie: [
-          { name: 'UG', value: paidUg },
-          { name: 'PG', value: paidPg },
+          { name: 'UG rem', value: paidUg },
+          { name: 'PG rem', value: paidPg },
           { name: 'DA', value: da },
           { name: 'TA', value: ta }
         ],
         pieCenter: `₹ ${inr(gross)}`,
         pieSub: statusName,
-        pieColors: ['#2563eb', '#6d28d9', '#ea580c', '#d97706']
+        pieColors: ['#2563eb', '#6d28d9', '#15803d', '#ca8a04']
       };
     }
 
     if (focus === 'pending') {
+      const bankPaid = e?.totalPaid ?? 0;
+      const pendingAmt =
+        e?.pendingPayment ?? Math.max(0, (e?.actualExpenditure ?? 0) - bankPaid);
       return {
         title: 'Pending Payment',
-        sub: 'Pending = Actual Expenditure − Total Paid (copy rem)',
+        sub: 'Pending = Actual Expenditure − Approved paid copy rem (not Gross / DA-TA)',
         pills: [
           { kicker: 'Actual', amount: e?.actualExpenditure ?? 0, meta: 'Evaluated × rates', tone: 'ug' as const },
-          { kicker: 'Paid', amount: paidCopy, meta: 'Copy rem', tone: 'pg' as const },
-          { kicker: 'Pending', amount: e?.pendingPayment ?? 0, meta: 'Actual − Paid', tone: 'total' as const }
+          { kicker: 'Paid copy rem', amount: bankPaid, meta: 'Approved bank payments', tone: 'pg' as const },
+          { kicker: 'Pending', amount: pendingAmt, meta: 'Actual − Paid copy rem', tone: 'total' as const }
         ],
         bar: [
           { name: 'Actual', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
-          { name: 'Paid', value: paidCopy, color: '#16a34a' },
-          { name: 'Pending', value: e?.pendingPayment ?? 0, color: '#d97706' }
+          { name: 'Paid copy rem', value: bankPaid, color: '#16a34a' },
+          { name: 'Pending', value: pendingAmt, color: '#d97706' }
         ],
         pie: [
-          { name: 'Paid', value: paidCopy },
-          { name: 'Pending', value: e?.pendingPayment ?? 0 }
+          { name: 'Paid', value: bankPaid },
+          { name: 'Pending', value: pendingAmt }
         ],
         pieCenter: `₹ ${inr(e?.actualExpenditure ?? 0)}`,
         pieSub: 'Of Actual',
@@ -568,6 +567,13 @@ export class RemunerationSummaryComponent implements OnInit {
   protected readonly spendDetailBarOptions = computed((): EChartsOption => {
     const d = this.spendDetail();
     return spendBarOptions(d?.bar ?? [{ name: '—', value: 0, color: '#94a3b8' }]);
+  });
+
+  protected readonly spendDetailCompareOptions = computed((): EChartsOption => {
+    const d = this.spendDetail() as { barCompare?: { name: string; value: number; color: string }[] } | null;
+    const items = d?.barCompare;
+    if (!items?.length) return {};
+    return spendBarOptions(items);
   });
 
   protected readonly spendDetailPieOptions = computed((): EChartsOption => {

@@ -149,15 +149,17 @@ button.spend__stat {
 
 .spend__detail-title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
   color: #1d2939;
 }
 
 .spend__detail-sub {
-  margin: 2px 0 0;
-  font-size: 11px;
+  margin: 4px 0 0;
+  max-width: 52rem;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.45;
   color: #475467;
 }
 
@@ -189,6 +191,40 @@ button.spend__stat {
   gap: 1px;
   background: #eef2f6;
   min-width: 0;
+  align-content: start;
+}
+
+.spend__section {
+  display: grid;
+  gap: 1px;
+  background: #eef2f6;
+}
+
+.spend__section-head {
+  padding: 10px 14px 8px;
+  background: #f1f5f9;
+}
+
+.spend__section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1d2939;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.spend__section-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475467;
+}
+
+.spend__section-pills {
+  display: grid;
+  gap: 1px;
+  background: #eef2f6;
 }
 
 .spend__pill {
@@ -200,7 +236,7 @@ button.spend__stat {
 }
 
 .spend__pill-kicker {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -208,7 +244,7 @@ button.spend__stat {
 }
 
 .spend__pill-amount {
-  font-size: clamp(15px, 1.5vw, 18px);
+  font-size: clamp(16px, 1.6vw, 20px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #1d2939;
@@ -236,6 +272,13 @@ button.spend__stat {
   }
 }
 
+.spend__detail-charts {
+  display: grid;
+  gap: 1px;
+  background: #eef2f6;
+  min-width: 0;
+}
+
 .spend__detail-chart {
   min-width: 0;
   padding: 10px 14px 8px;
@@ -250,21 +293,24 @@ button.spend__stat {
 }
 
 .spend__plot--detail {
-  height: 200px;
+  height: 220px;
 }
 
 .spend__plot--paid {
-  height: 420px;
+  height: 260px;
 }
 
 @media (max-width: 1000px) {
   .spend__detail-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .spend__detail-side {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .spend__section-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -273,7 +319,7 @@ button.spend__stat {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .spend__detail-side {
+  .spend__section-pills {
     grid-template-columns: minmax(0, 1fr);
   }
 }

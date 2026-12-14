@@ -97,24 +97,52 @@
           </header>
           <div class="spend__detail-grid">
             <div class="spend__detail-side">
-              @for (p of d.pills; track p.kicker) {
-                <div class="spend__pill spend__pill--{{ p.tone }}">
-                  <span class="spend__pill-kicker">{{ p.kicker }}</span>
-                  <strong class="spend__pill-amount">₹ {{ p.amount | number: '1.0-0' }}</strong>
-                  <span class="spend__pill-meta">{{ p.meta }}</span>
-                </div>
+              @if ($any(d).sections?.length) {
+                @for (sec of $any(d).sections; track sec.title) {
+                  <div class="spend__section">
+                    <div class="spend__section-head">
+                      <h4 class="spend__section-title">{{ sec.title }}</h4>
+                      <p class="spend__section-hint">{{ sec.hint }}</p>
+                    </div>
+                    <div class="spend__section-pills">
+                      @for (p of sec.pills; track p.kicker) {
+                        <div class="spend__pill spend__pill--{{ p.tone }}">
+                          <span class="spend__pill-kicker">{{ p.kicker }}</span>
+                          <strong class="spend__pill-amount">₹ {{ p.amount | number: '1.0-0' }}</strong>
+                          <span class="spend__pill-meta">{{ p.meta }}</span>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              } @else {
+                @for (p of d.pills; track p.kicker) {
+                  <div class="spend__pill spend__pill--{{ p.tone }}">
+                    <span class="spend__pill-kicker">{{ p.kicker }}</span>
+                    <strong class="spend__pill-amount">₹ {{ p.amount | number: '1.0-0' }}</strong>
+                    <span class="spend__pill-meta">{{ p.meta }}</span>
+                  </div>
+                }
               }
             </div>
-            <article class="spend__detail-chart">
-              <h4>Bar graph</h4>
-              <div
-                class="spend__plot spend__plot--detail"
-                [class.spend__plot--paid]="spendFocus() === 'paid'"
-                [class.spend__plot--link]="spendFocus() === 'paid'"
-                [appEchart]="spendDetailBarOptions()"
-                (click)="onSpendChartClick()"
-              ></div>
-            </article>
+            <div class="spend__detail-charts">
+              <article class="spend__detail-chart">
+                <h4>{{ spendFocus() === 'paid' ? 'Expected DA vs Paid amounts' : 'Bar graph' }}</h4>
+                <div
+                  class="spend__plot spend__plot--detail"
+                  [class.spend__plot--paid]="spendFocus() === 'paid'"
+                  [class.spend__plot--link]="spendFocus() === 'paid'"
+                  [appEchart]="spendDetailBarOptions()"
+                  (click)="onSpendChartClick()"
+                ></div>
+              </article>
+              @if ($any(d).barCompare?.length) {
+                <article class="spend__detail-chart">
+                  <h4>Budget · Actual · Paid · Pending</h4>
+                  <div class="spend__plot spend__plot--detail" [appEchart]="spendDetailCompareOptions()"></div>
+                </article>
+              }
+            </div>
           </div>
         </div>
       }
