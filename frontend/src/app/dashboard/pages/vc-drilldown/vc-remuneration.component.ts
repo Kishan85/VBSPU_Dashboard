@@ -50,8 +50,17 @@ interface ExpenditureOverview {
     actualPg: number;
     paidUg: number;
     paidPg: number;
+    budgetDaUg?: number;
+    budgetDaPg?: number;
+    budgetDa?: number;
+    actualDaUg?: number;
+    actualDaPg?: number;
+    actualDa?: number;
   };
-  notes?: { budgetSource?: string; actualSource?: string; paidSource?: string };
+  daRate?: number;
+  ugDaCopiesPerUnit?: number;
+  pgDaCopiesPerUnit?: number;
+  notes?: { budgetSource?: string; actualSource?: string; paidSource?: string; daSource?: string };
 }
 
 interface RemunerationResponse {
@@ -189,54 +198,81 @@ export class VcRemunerationComponent {
 
     if (!focus) return null;
 
+    const ugDaUnit = e?.ugDaCopiesPerUnit ?? 125;
+    const pgDaUnit = e?.pgDaCopiesPerUnit ?? 100;
+    const daRate = e?.daRate ?? 540;
+
     if (focus === 'budget') {
+      const daUg = b?.budgetDaUg ?? 0;
+      const daPg = b?.budgetDaPg ?? 0;
+      const daTotal = b?.budgetDa ?? daUg + daPg;
       return {
         title: 'Total Budget · UG vs PG',
-        sub: `Exam Schedule · All dates${examDates ? ` (${examDates})` : ''} · 0-copy papers excluded`,
+        sub: `Copy rem + DA · UG DA = copies÷${ugDaUnit}×₹${daRate} · PG DA = copies÷${pgDaUnit}×₹${daRate}`,
         pills: [
-          { kicker: `UG · × ₹${ugRate}`, amount: b?.budgetUg ?? 0, meta: `${fmt(scheduleUg)} copies`, tone: 'ug' as const },
-          { kicker: `PG · × ₹${pgRate}`, amount: b?.budgetPg ?? 0, meta: `${fmt(schedulePg)} copies`, tone: 'pg' as const },
-          { kicker: 'Total Budget', amount: e?.totalBudget ?? 0, meta: 'UG + PG', tone: 'total' as const }
+          { kicker: `UG rem · × ₹${ugRate}`, amount: b?.budgetUg ?? 0, meta: `${fmt(scheduleUg)} copies`, tone: 'ug' as const },
+          { kicker: `PG rem · × ₹${pgRate}`, amount: b?.budgetPg ?? 0, meta: `${fmt(schedulePg)} copies`, tone: 'pg' as const },
+          { kicker: 'UG DA', amount: daUg, meta: `${fmt(scheduleUg)} ÷ ${ugDaUnit} × ₹${daRate}`, tone: 'ug' as const },
+          { kicker: 'PG DA', amount: daPg, meta: `${fmt(schedulePg)} ÷ ${pgDaUnit} × ₹${daRate}`, tone: 'pg' as const },
+          { kicker: 'DA total', amount: daTotal, meta: 'UG DA + PG DA', tone: 'pg' as const },
+          { kicker: 'Total Budget', amount: e?.totalBudget ?? 0, meta: 'Copy rem only (UG + PG)', tone: 'total' as const }
         ],
         bar: [
-          { name: `UG · ${fmt(scheduleUg)} copies`, value: b?.budgetUg ?? 0, color: '#2563eb' },
-          { name: `PG · ${fmt(schedulePg)} copies`, value: b?.budgetPg ?? 0, color: '#6d28d9' },
+          { name: `UG rem · ${fmt(scheduleUg)}`, value: b?.budgetUg ?? 0, color: '#2563eb' },
+          { name: `PG rem · ${fmt(schedulePg)}`, value: b?.budgetPg ?? 0, color: '#6d28d9' },
+          { name: 'UG DA', value: daUg, color: '#ea580c' },
+          { name: 'PG DA', value: daPg, color: '#d97706' },
+          { name: 'DA total', value: daTotal, color: '#c2410c' },
           {
-            name: `Total · ${fmt(scheduleUg + schedulePg)} copies`,
+            name: `Copy rem total · ${fmt(scheduleUg + schedulePg)}`,
             value: e?.totalBudget ?? 0,
             color: '#1f4b7a'
           }
         ],
         pie: [
-          { name: 'UG', value: b?.budgetUg ?? 0 },
-          { name: 'PG', value: b?.budgetPg ?? 0 }
+          { name: 'UG rem', value: b?.budgetUg ?? 0 },
+          { name: 'PG rem', value: b?.budgetPg ?? 0 },
+          { name: 'UG DA', value: daUg },
+          { name: 'PG DA', value: daPg }
         ],
         pieCenter: rupees(e?.totalBudget ?? 0),
         pieSub: 'Budget',
-        pieColors: ['#2563eb', '#6d28d9']
+        pieColors: ['#2563eb', '#6d28d9', '#ea580c', '#d97706']
       };
     }
 
     if (focus === 'actual') {
+      const daUg = b?.actualDaUg ?? 0;
+      const daPg = b?.actualDaPg ?? 0;
+      const daTotal = b?.actualDa ?? daUg + daPg;
       return {
         title: 'Actual Expenditure · UG vs PG',
-        sub: `Evaluated copies × rates · UG × ₹${ugRate} + PG × ₹${pgRate}`,
+        sub: `Evaluated copies · rem + DA (UG÷${ugDaUnit}×₹${daRate}, PG÷${pgDaUnit}×₹${daRate})`,
         pills: [
-          { kicker: `UG · × ₹${ugRate}`, amount: b?.actualUg ?? 0, meta: `${fmt(evalUg)} copies`, tone: 'ug' as const },
-          { kicker: `PG · × ₹${pgRate}`, amount: b?.actualPg ?? 0, meta: `${fmt(evalPg)} copies`, tone: 'pg' as const },
-          { kicker: 'Actual Expenditure', amount: e?.actualExpenditure ?? 0, meta: 'UG + PG', tone: 'total' as const }
+          { kicker: `UG rem · × ₹${ugRate}`, amount: b?.actualUg ?? 0, meta: `${fmt(evalUg)} copies`, tone: 'ug' as const },
+          { kicker: `PG rem · × ₹${pgRate}`, amount: b?.actualPg ?? 0, meta: `${fmt(evalPg)} copies`, tone: 'pg' as const },
+          { kicker: 'UG DA', amount: daUg, meta: `${fmt(evalUg)} ÷ ${ugDaUnit} × ₹${daRate}`, tone: 'ug' as const },
+          { kicker: 'PG DA', amount: daPg, meta: `${fmt(evalPg)} ÷ ${pgDaUnit} × ₹${daRate}`, tone: 'pg' as const },
+          { kicker: 'DA total', amount: daTotal, meta: 'UG DA + PG DA', tone: 'pg' as const },
+          { kicker: 'Actual Expenditure', amount: e?.actualExpenditure ?? 0, meta: 'Copy rem only (UG + PG)', tone: 'total' as const }
         ],
         bar: [
-          { name: 'UG', value: b?.actualUg ?? 0, color: '#2563eb' },
-          { name: 'PG', value: b?.actualPg ?? 0, color: '#6d28d9' }
+          { name: 'UG rem', value: b?.actualUg ?? 0, color: '#2563eb' },
+          { name: 'PG rem', value: b?.actualPg ?? 0, color: '#6d28d9' },
+          { name: 'UG DA', value: daUg, color: '#ea580c' },
+          { name: 'PG DA', value: daPg, color: '#d97706' },
+          { name: 'DA total', value: daTotal, color: '#c2410c' },
+          { name: 'Copy rem total', value: e?.actualExpenditure ?? 0, color: '#1f4b7a' }
         ],
         pie: [
-          { name: 'UG', value: b?.actualUg ?? 0 },
-          { name: 'PG', value: b?.actualPg ?? 0 }
+          { name: 'UG rem', value: b?.actualUg ?? 0 },
+          { name: 'PG rem', value: b?.actualPg ?? 0 },
+          { name: 'UG DA', value: daUg },
+          { name: 'PG DA', value: daPg }
         ],
         pieCenter: rupees(e?.actualExpenditure ?? 0),
         pieSub: 'Actual',
-        pieColors: ['#2563eb', '#6d28d9']
+        pieColors: ['#2563eb', '#6d28d9', '#ea580c', '#d97706']
       };
     }
 
@@ -244,25 +280,53 @@ export class VcRemunerationComponent {
       const da = this.data()?.breakdown?.da ?? 0;
       const ta = this.data()?.breakdown?.ta ?? 0;
       const paidCopy = e?.totalPaid ?? 0;
+      const daUg = b?.actualDaUg ?? 0;
+      const daPg = b?.actualDaPg ?? 0;
+      const formulaDa = b?.actualDa ?? daUg + daPg;
       const pending = Math.max(0, (e?.actualExpenditure ?? 0) - gross);
       return {
         title: 'Budget · Actual · Paid · Pending',
-        sub: 'Paid Amount = Copy rem + DA + TA (Gross)',
+        sub: `Expected DA = evaluated copies formula (UG÷${ugDaUnit}×₹${daRate}, PG÷${pgDaUnit}×₹${daRate}). Paid DA = amount on approved payment bills.`,
         pills: [
           { kicker: 'Copy rem (Paid)', amount: paidCopy, meta: `UG ${rupees(paidUg)} · PG ${rupees(paidPg)}`, tone: 'ug' as const },
-          { kicker: 'DA', amount: da, meta: 'Dearness allowance', tone: 'pg' as const },
-          { kicker: 'TA', amount: ta, meta: 'Travel allowance', tone: 'ug' as const },
-          { kicker: 'DA + TA', amount: da + ta, meta: 'Sum of DA and TA', tone: 'pg' as const },
-          { kicker: 'Gross', amount: gross, meta: 'Copy rem + DA + TA', tone: 'total' as const }
+          {
+            kicker: 'Expected UG DA',
+            amount: daUg,
+            meta: `Not paid yet · copies ÷ ${ugDaUnit} × ₹${daRate}`,
+            tone: 'ug' as const
+          },
+          {
+            kicker: 'Expected PG DA',
+            amount: daPg,
+            meta: `Not paid yet · copies ÷ ${pgDaUnit} × ₹${daRate}`,
+            tone: 'pg' as const
+          },
+          {
+            kicker: 'Expected DA (total)',
+            amount: formulaDa,
+            meta: 'Estimated DA on all evaluated copies',
+            tone: 'pg' as const
+          },
+          {
+            kicker: 'Paid DA (bill)',
+            amount: da,
+            meta: 'Actually paid · from approved payment bills',
+            tone: 'ug' as const
+          },
+          { kicker: 'TA (paid)', amount: ta, meta: 'Travel allowance from bills', tone: 'ug' as const },
+          { kicker: 'Paid DA + TA', amount: da + ta, meta: 'Paid DA + TA from bills', tone: 'pg' as const },
+          { kicker: 'Gross (Paid)', amount: gross, meta: 'Copy rem + Paid DA + TA', tone: 'total' as const }
         ],
         bar: [
           { name: 'Total Budget', value: e?.totalBudget ?? 0, color: '#1f4b7a' },
           { name: 'Actual Expenditure', value: e?.actualExpenditure ?? 0, color: '#6d28d9' },
           { name: 'Copy rem (Paid)', value: paidCopy, color: '#16a34a' },
-          { name: 'DA', value: da, color: '#ea580c' },
-          { name: 'TA', value: ta, color: '#d97706' },
-          { name: 'DA + TA', value: da + ta, color: '#c2410c' },
-          { name: 'Gross', value: gross, color: '#7c3aed' },
+          { name: 'Expected UG DA', value: daUg, color: '#ea580c' },
+          { name: 'Expected PG DA', value: daPg, color: '#d97706' },
+          { name: 'Expected DA (total)', value: formulaDa, color: '#c2410c' },
+          { name: 'Paid DA (bill)', value: da, color: '#15803d' },
+          { name: 'TA (paid)', value: ta, color: '#ca8a04' },
+          { name: 'Gross (Paid)', value: gross, color: '#7c3aed' },
           { name: 'Pending Payment', value: pending, color: '#b45309' }
         ],
         pie: [

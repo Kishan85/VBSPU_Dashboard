@@ -29,9 +29,6 @@ const round2 = (value) => Math.round((num(value) + Number.EPSILON) * 100) / 100;
 
 const isInternal = (nature) => /INTERNAL/i.test(String(nature || ''));
 const isAidedOrGov = (nature) => /AIDED|GOVERNMENT/i.test(String(nature || ''));
-const isSelfFinance = (nature) => /SELFFINANCE|CONTRACT/i.test(String(nature || '').replace(/\s+/g, ''));
-const daRate = (nature) => (isSelfFinance(nature) ? 540 : 600);
-
 const normalizeStatus = (approvalStatus) => {
   if (!approvalStatus) return 'P';
   const s = String(approvalStatus).trim().toUpperCase();
@@ -168,8 +165,8 @@ const stored = (value) => (value == null ? null : num(value));
 /**
  * One portal row = one bill: the examiner's not-yet-billed lots (status P) or a bill sent to COE / Account.
  * Amounts follow the portal: copies × ₹20 (UG) / ₹25 (PG); TWF 5% internal; TDS 10% aided / government;
- * DA = allotment days (lots > 30 copies) × ₹540 self-finance / contract, ₹1000 local allowance, else ₹600
- * (a DA saved in tblAllowance wins); TA = first saved distance × 2 (to and fro) × ₹5.
+ * DA = (UG copies ÷ 125 × ₹540) + (PG copies ÷ 100 × ₹540)
+ * (a DA saved in tblAllowance / bill wins); TA = first saved distance × 2 (to and fro) × ₹5.
  */
 const computeBillRow = ({ raw, lots, allowances, bill }) => {
   const code = clean(raw.EVL_Code);
@@ -195,8 +192,9 @@ const computeBillRow = ({ raw, lots, allowances, bill }) => {
   const isLocal = allowance?.type === 'Local Allowance';
 
   const days = new Set(received.filter((l) => num(l.allotCopies) > 30).map((l) => l.allotDay)).size;
-  const rate = isLocal ? 1000 : daRate(nature);
-  const calcDa = days * rate;
+  const daUg = round2((copiesUg / 125) * 540);
+  const daPg = round2((copiesPg / 100) * 540);
+  const calcDa = round2(daUg + daPg);
   const km = allowance?.type === 'TA' ? num(allowance.distance) * 2 : 0;
   const calcTa = round2(km * 5);
 
@@ -205,7 +203,10 @@ const computeBillRow = ({ raw, lots, allowances, bill }) => {
   let remPg = copiesPg * 25;
   let da = spDa > 0 ? spDa : calcDa;
   let ta = calcTa > 0 ? calcTa : spTa;
-  let daLabel = spDa <= 0 && days > 0 ? `${round2(calcDa).toFixed(2)} / ${days} day(s) x ${rate}` : null;
+  let daLabel =
+    spDa <= 0 && calcDa > 0
+      ? `${round2(calcDa).toFixed(2)} / UG ${copiesUg}÷125×540 + PG ${copiesPg}÷100×540`
+      : null;
   let taLabel = calcTa > 0 ? `${calcTa.toFixed(2)} / ${km} km x 5` : isLocal ? 'Local Allowance' : null;
   let twf = isInternal(nature) ? round2((remUg + remPg) * 0.05) : 0;
   let tds = isAidedOrGov(nature) ? round2((remUg + remPg) * 0.1) : 0;

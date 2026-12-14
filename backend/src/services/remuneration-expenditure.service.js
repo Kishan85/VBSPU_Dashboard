@@ -2,7 +2,7 @@ const copyScanService = require('./copy-scan-status.service');
 const examScheduleService = require('./exam-schedule.service');
 
 /**
- * Evaluation expenditure overview (copy rem only this phase — no new TA/DA).
+ * Evaluation expenditure overview.
  *
  * Total Budget     = Exam Schedule (All dates) UG copies × ₹20 + PG copies × ₹25
  * Actual Spend     = received-after-eval UG×20 + PG×25 (live evaluated copies)
@@ -10,22 +10,37 @@ const examScheduleService = require('./exam-schedule.service');
  * Pending Payment  = max(0, Actual − Paid)
  * Budget Balance   = Budget − Actual
  *
- * Note: Gross Amount on bills = copy rem + DA + TA (− TWF). Total Paid here is copy rem only,
- * so Gross and Total Paid will differ by DA+TA.
+ * DA (formula):
+ *   UG DA = (UG copies / 125) × ₹540
+ *   PG DA = (PG copies / 100) × ₹540
+ * Applied on schedule copies (budget DA) and evaluated copies (actual DA).
  *
  * Reused by VC remuneration drill-down and Remuneration Summary.
  */
 
 const UG_RATE = 20;
 const PG_RATE = 25;
+const DA_RATE = 540;
+const UG_DA_COPIES_PER_UNIT = 125;
+const PG_DA_COPIES_PER_UNIT = 100;
 const DEFAULT_YEAR = '2027';
 
 const num = (v) => Number(v) || 0;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+/** UG DA = copies/125 × 540 · PG DA = copies/100 × 540 */
+const daFromCopies = (ugCopies, pgCopies) => {
+  const daUg = round2((num(ugCopies) / UG_DA_COPIES_PER_UNIT) * DA_RATE);
+  const daPg = round2((num(pgCopies) / PG_DA_COPIES_PER_UNIT) * DA_RATE);
+  return { daUg, daPg, daTotal: round2(daUg + daPg) };
+};
+
 const emptyExpenditure = () => ({
   ugRate: UG_RATE,
   pgRate: PG_RATE,
+  daRate: DA_RATE,
+  ugDaCopiesPerUnit: UG_DA_COPIES_PER_UNIT,
+  pgDaCopiesPerUnit: PG_DA_COPIES_PER_UNIT,
   copies: {
     codedUg: 0,
     codedPg: 0,
@@ -48,12 +63,19 @@ const emptyExpenditure = () => ({
     actualPg: 0,
     paidUg: 0,
     paidPg: 0,
+    budgetDaUg: 0,
+    budgetDaPg: 0,
+    budgetDa: 0,
+    actualDaUg: 0,
+    actualDaPg: 0,
+    actualDa: 0,
   },
   notes: {
     budgetSource:
       'Exam Schedule (All exam dates) paper copies × rates (UG×₹20 + PG×₹25). Papers with 0 copies excluded.',
     actualSource:
-      'Real-time evaluated copies (Lot_Allotment DateReceived / receivedAfterEval) × rates. DA/TA excluded this phase.',
+      'Real-time evaluated copies (Lot_Allotment DateReceived / receivedAfterEval) × rates.',
+    daSource: 'UG DA = UG copies ÷ 125 × ₹540 · PG DA = PG copies ÷ 100 × ₹540',
     paidSource:
       'Proc_ExaminerPaymentList copy remuneration (Remuneration UG+PG) only — excludes DA/TA included in Gross Amount.',
   },
@@ -113,6 +135,9 @@ const buildExpenditureOverview = async ({ year = DEFAULT_YEAR, paidRows = [] } =
     paidPg += num(r.remunerationPg);
   }
 
+  const budgetDa = daFromCopies(scheduleUg, schedulePg);
+  const actualDa = daFromCopies(evaluatedUg, evaluatedPg);
+
   const totalBudget = round2(budgetUg + budgetPg);
   const actualExpenditure = round2(actualUg + actualPg);
   const totalPaid = round2(paidUg + paidPg);
@@ -144,6 +169,12 @@ const buildExpenditureOverview = async ({ year = DEFAULT_YEAR, paidRows = [] } =
       actualPg: round2(actualPg),
       paidUg: round2(paidUg),
       paidPg: round2(paidPg),
+      budgetDaUg: budgetDa.daUg,
+      budgetDaPg: budgetDa.daPg,
+      budgetDa: budgetDa.daTotal,
+      actualDaUg: actualDa.daUg,
+      actualDaPg: actualDa.daPg,
+      actualDa: actualDa.daTotal,
     },
   };
 };
@@ -151,6 +182,10 @@ const buildExpenditureOverview = async ({ year = DEFAULT_YEAR, paidRows = [] } =
 module.exports = {
   UG_RATE,
   PG_RATE,
+  DA_RATE,
+  UG_DA_COPIES_PER_UNIT,
+  PG_DA_COPIES_PER_UNIT,
+  daFromCopies,
   emptyExpenditure,
   buildExpenditureOverview,
 };
