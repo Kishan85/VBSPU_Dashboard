@@ -28,11 +28,13 @@ jobs:
             deploy/dashboard-vbspuresult)
               echo "path=/var/www/html/dashboard.vbspuresult.org.in" >> "$GITHUB_OUTPUT"
               echo "pm2_name=vbspu-api-vbspuresult" >> "$GITHUB_OUTPUT"
+              echo "port=5061" >> "$GITHUB_OUTPUT"
               echo "label=dashboard.vbspuresult.org.in" >> "$GITHUB_OUTPUT"
               ;;
             main|deploy/demoquaeretech)
               echo "path=/var/www/html/vbspu-dashboard.demoquaeretech.in" >> "$GITHUB_OUTPUT"
               echo "pm2_name=vbspu-api-demo" >> "$GITHUB_OUTPUT"
+              echo "port=5060" >> "$GITHUB_OUTPUT"
               echo "label=vbspu-dashboard.demoquaeretech.in" >> "$GITHUB_OUTPUT"
               ;;
             *)
@@ -40,7 +42,6 @@ jobs:
               exit 1
               ;;
           esac
-          echo "Deploy target: $(grep path "$GITHUB_OUTPUT" | cut -d= -f2-)"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -56,6 +57,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          test -f dist/vbspu-dashboard/browser/index.html
 
       - name: Setup SSH
         run: |
@@ -63,6 +65,18 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Ensure remote folders exist
+        env:
+          DEPLOY_PATH: ${{ steps.target.outputs.path }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
+            DEPLOY_PATH="$DEPLOY_PATH" bash -s << 'EOF'
+            set -e
+            mkdir -p "${DEPLOY_PATH}/frontend" "${DEPLOY_PATH}/backend" "${DEPLOY_PATH}/backend/logs"
+            # nginx (www-data) must traverse these dirs
+            chmod 755 /var/www /var/www/html "${DEPLOY_PATH}" "${DEPLOY_PATH}/frontend" 2>/dev/null || true
+          EOF
 
       - name: Sync frontend build
         env:
@@ -87,26 +101,50 @@ jobs:
             backend/ \
             "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${DEPLOY_PATH}/backend/"
 
-      - name: Install backend deps & restart PM2
+      - name: Fix permissions, verify index, restart PM2
         env:
           DEPLOY_PATH: ${{ steps.target.outputs.path }}
           PM2_APP_NAME: ${{ steps.target.outputs.pm2_name }}
+          APP_PORT: ${{ steps.target.outputs.port }}
         run: |
           ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" \
-            DEPLOY_PATH="$DEPLOY_PATH" PM2_APP_NAME="$PM2_APP_NAME" bash -s << 'EOF'
+            DEPLOY_PATH="$DEPLOY_PATH" PM2_APP_NAME="$PM2_APP_NAME" APP_PORT="$APP_PORT" bash -s << 'EOF'
             set -e
+            # Readable by nginx
+            find "${DEPLOY_PATH}/frontend" -type d -exec chmod 755 {} \;
+            find "${DEPLOY_PATH}/frontend" -type f -exec chmod 644 {} \;
+            chmod 755 "${DEPLOY_PATH}" "${DEPLOY_PATH}/frontend"
+
+            if [ ! -f "${DEPLOY_PATH}/frontend/index.html" ]; then
+              echo "ERROR: missing ${DEPLOY_PATH}/frontend/index.html"
+              ls -la "${DEPLOY_PATH}/frontend" || true
+              exit 1
+            fi
+            echo "OK index.html → $(wc -c < "${DEPLOY_PATH}/frontend/index.html") bytes"
+
+            # Keep .env PORT in sync with this host
+            if [ -f "${DEPLOY_PATH}/backend/.env" ]; then
+              if grep -q '^PORT=' "${DEPLOY_PATH}/backend/.env"; then
+                sed -i "s/^PORT=.*/PORT=${APP_PORT}/" "${DEPLOY_PATH}/backend/.env"
+              else
+                echo "PORT=${APP_PORT}" >> "${DEPLOY_PATH}/backend/.env"
+              fi
+            else
+              echo "WARNING: no .env at ${DEPLOY_PATH}/backend/.env — API may fail auth/DB"
+            fi
+
             cd "${DEPLOY_PATH}/backend"
             mkdir -p logs
             npm ci --omit=dev
             pm2 update || true
-            # Only restart THIS host's process — leave the other domain's API running.
             export PM2_APP_NAME
+            export PORT="${APP_PORT}"
             pm2 delete "${PM2_APP_NAME}" 2>/dev/null || true
-            # Clear legacy single-app name on first dual-host rollout (demo only).
             if [ "${PM2_APP_NAME}" = "vbspu-api-demo" ]; then
               pm2 delete vbspu-api 2>/dev/null || true
             fi
             pm2 start ecosystem.config.cjs --update-env
             pm2 save
             pm2 describe "${PM2_APP_NAME}" | head -n 40
+            ss -lntp | grep -E ":${APP_PORT}\\b" || echo "WARN: nothing listening on ${APP_PORT} yet"
           EOF

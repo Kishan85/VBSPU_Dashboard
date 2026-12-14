@@ -2,13 +2,14 @@ const path = require('path');
 
 /** Set by deploy workflow: vbspu-api-demo | vbspu-api-vbspuresult */
 const appName = process.env.PM2_APP_NAME || 'vbspu-api';
+/** Demo → 5060, university host → 5061 (must match nginx proxy_pass). */
+const listenPort = appName === 'vbspu-api-vbspuresult' ? 5061 : 5060;
 
 module.exports = {
   apps: [
     {
       name: appName,
       script: 'src/server.js',
-      // Folder that contains this file (works for any DEPLOY_PATH).
       cwd: __dirname,
       exec_mode: 'fork',
       instances: 1,
@@ -21,7 +22,8 @@ module.exports = {
       kill_timeout: 10000,
       env: {
         NODE_ENV: 'production',
-        // PORT comes from each host's backend/.env (5060 demo, 5061 vbspuresult).
+        // Force listen port per host (dotenv will not override existing PORT).
+        PORT: String(listenPort),
         WARMUP_ON_START: 'off',
         WARMUP_DELAY_MS: '15000',
       },
