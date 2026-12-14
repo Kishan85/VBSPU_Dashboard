@@ -70,7 +70,7 @@ const emptySummary = (): SummaryCards => ({
   totalPapers: 0
 });
 
-/** Attendance Verification Summary — portal VerifiedAttendanceSummary (live DB). */
+/** Copies Verified Summary — portal VerifiedAttendanceSummary (live DB). */
 @Component({
   selector: 'app-attendance-verification-summary',
   imports: [RouterLink, FormsModule, DecimalPipe],
@@ -344,7 +344,7 @@ export class AttendanceVerificationSummaryComponent implements OnInit {
           this.totalRecord.set(0);
           this.loading.set(false);
           this.loadingRows.set(false);
-          this.error.set('Could not load attendance verification summary.');
+          this.error.set('Could not load Copies Verified summary.');
         }
       });
   }

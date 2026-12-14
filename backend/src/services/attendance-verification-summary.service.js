@@ -1,7 +1,7 @@
 const { getPool, getPool2ForDatabase, sql } = require('../config/db');
 
 /**
- * Attendance Verification Summary — matches portal
+ * Copies Verified Summary — matches portal
  * https://vbspuresult.org.in/Admin/VerifiedAttendanceSummary
  *
  * Year 2027 (current session) reads the portal database (PracticalEvaluation) via
@@ -365,7 +365,7 @@ const getReport = async (filters = {}) => {
 
   const ctx = await poolForYear(filters.year);
   if (!ctx.available || !ctx.portal) {
-    // Non-portal years (PU_2026): no live attendance verification feed yet.
+    // Non-portal years (PU_2026): no live Copies Verified feed yet.
     return {
       year: ctx.year,
       database: ctx.database,
