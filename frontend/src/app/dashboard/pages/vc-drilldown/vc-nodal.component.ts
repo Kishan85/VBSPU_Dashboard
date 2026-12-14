@@ -1,11 +1,22 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import type { EChartsOption } from 'echarts';
 import { Subscription } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { EchartDirective, EChartClick } from '../../components/echart/echart.directive';
 import { fmt, pct, shortIndian } from './vc-charts';
+
 
 interface ExamCentre {
   code: string;
@@ -32,8 +43,9 @@ interface NodalResponse {
   nodalCentres: NodalCentre[];
 }
 
-const TOP_NODAL = 15;
 const TOP_CENTRES = 20;
+/** How many bars fit without scrolling on a typical phone width. */
+const MOBILE_VISIBLE_BARS = 8;
 
 /** VC drill-down section: copies per nodal centre for an exam date, drilling into its exam centres. */
 @Component({
@@ -45,6 +57,8 @@ const TOP_CENTRES = 20;
 })
 export class VcNodalComponent {
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private sub?: Subscription;
 
   readonly year = input.required<string>();
@@ -59,20 +73,53 @@ export class VcNodalComponent {
   protected readonly kpis = computed(() => {
     const s = this.data()?.summary;
     return [
-      { label: 'Nodal centres', value: fmt(s?.nodalCentres ?? 0), hint: 'mapped centres', tone: 'blue' },
-      { label: 'Exam centres', value: fmt(s?.totalCentres ?? 0), hint: 'under nodal centres', tone: 'violet' },
-      { label: 'Copies', value: fmt(s?.totalCopies ?? 0), hint: 'answer copies this date', tone: 'green' },
-      { label: 'Papers', value: fmt(s?.papers ?? 0), hint: 'distinct papers', tone: 'amber' }
+      {
+        key: 'nodal' as const,
+        label: 'Nodal centres',
+        value: fmt(s?.nodalCentres ?? 0),
+        hint: 'mapped centres',
+        tone: 'blue'
+      },
+      {
+        key: 'centres' as const,
+        label: 'Exam centres',
+        value: fmt(s?.totalCentres ?? 0),
+        hint: 'under nodal centres',
+        tone: 'violet'
+      },
+      {
+        key: 'copies' as const,
+        label: 'Copies',
+        value: fmt(s?.totalCopies ?? 0),
+        hint: 'answer copies this date',
+        tone: 'green'
+      },
+      {
+        key: 'papers' as const,
+        label: 'Papers',
+        value: fmt(s?.papers ?? 0),
+        hint: 'distinct papers',
+        tone: 'amber'
+      }
     ];
   });
 
-  protected readonly topNodal = computed(() => (this.data()?.nodalCentres ?? []).slice(0, TOP_NODAL));
-  protected readonly hiddenNodal = computed(() => Math.max((this.data()?.nodalCentres.length ?? 0) - TOP_NODAL, 0));
+  protected readonly allNodal = computed(() => this.data()?.nodalCentres ?? []);
+  protected readonly narrowScreen = signal(
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 900px)').matches : false
+  );
 
   protected readonly nodalOptions = computed((): EChartsOption => {
-    const rows = this.topNodal();
+    const rows = this.allNodal();
     const total = this.data()?.summary.totalCopies ?? 0;
     const selected = this.nodal();
+    const count = rows.length;
+    const narrow = this.narrowScreen();
+    const needsZoom = count > (narrow ? MOBILE_VISIBLE_BARS : 22);
+    const zoomEnd = needsZoom ? Math.min(100, Math.round((MOBILE_VISIBLE_BARS / Math.max(count, 1)) * 100)) : 100;
+    const labelRotate = narrow ? (count > 12 ? 50 : 40) : 28;
+    const labelWidth = narrow ? 64 : 118;
+    const labelSize = narrow ? 8 : 10;
     return {
       tooltip: {
         trigger: 'axis',
@@ -80,37 +127,80 @@ export class VcNodalComponent {
         formatter: (p: any) => {
           const r = rows[p[0]?.dataIndex];
           return r
-            ? `<b>${r.name}</b><br/>Copies: ${fmt(r.copies)} (${pct(r.copies, total)})<br/>Exam centres: ${fmt(r.centres)}<br/>Papers: ${fmt(r.papers)}`
+            ? `<b>${r.name ?? r.code}</b><br/>Copies: ${fmt(r.copies)} (${pct(r.copies, total)})<br/>Exam centres: ${fmt(r.centres)}<br/>Papers: ${fmt(r.papers)}`
             : '';
         }
       },
-      grid: { left: 16, right: 24, top: 44, bottom: 8, containLabel: true },
+      grid: { left: 8, right: 12, top: 36, bottom: needsZoom || narrow ? 54 : 12, containLabel: true },
+      dataZoom:
+        needsZoom || narrow
+          ? [
+              {
+                type: 'inside',
+                xAxisIndex: 0,
+                filterMode: 'none',
+                zoomOnMouseWheel: false,
+                moveOnMouseMove: true,
+                start: 0,
+                end: zoomEnd
+              },
+              {
+                type: 'slider',
+                xAxisIndex: 0,
+                height: 18,
+                bottom: 6,
+                start: 0,
+                end: zoomEnd,
+                brushSelect: false,
+                handleSize: 18,
+                showDetail: false,
+                borderColor: '#d0d5dd',
+                fillerColor: 'rgba(31, 75, 122, 0.18)',
+                dataBackground: { lineStyle: { color: '#98a2b3' }, areaStyle: { color: '#eef2f6' } }
+              }
+            ]
+          : undefined,
       xAxis: {
         type: 'category',
         data: rows.map((r) => r.name ?? r.code),
         axisTick: { alignWithLabel: true },
-        axisLabel: { rotate: 30, interval: 0, width: 150, overflow: 'truncate', fontSize: 10, color: '#475467' }
+        axisLabel: {
+          interval: 0,
+          rotate: labelRotate,
+          width: labelWidth,
+          overflow: 'truncate',
+          fontSize: labelSize,
+          fontWeight: 600,
+          color: '#344054'
+        }
       },
       yAxis: {
         type: 'value',
         name: 'Copies',
         nameLocation: 'end',
-        nameGap: 18,
+        nameGap: 14,
         nameTextStyle: { align: 'left', color: '#667085', fontSize: 11, fontWeight: 600 },
         minInterval: 1,
         splitLine: { lineStyle: { color: '#eef2f6' } },
-        axisLabel: { formatter: (v: number) => shortIndian(v) }
+        axisLabel: { fontWeight: 700, formatter: (v: number) => shortIndian(v) }
       },
       series: [
         {
           type: 'bar',
-          barMaxWidth: 34,
+          barMaxWidth: narrow ? 24 : 36,
           data: rows.map((r) => ({
             value: r.copies,
             itemStyle: { color: '#1f4b7a', opacity: selected && (r.name ?? r.code) !== selected ? 0.35 : 1 }
           })),
           itemStyle: { borderRadius: [4, 4, 0, 0] },
-          label: { show: rows.length <= 15, position: 'top', fontSize: 10, formatter: (p: any) => fmt(p.value) }
+          label: {
+            show: true,
+            position: 'top',
+            fontSize: labelSize,
+            fontWeight: 700,
+            color: '#101828',
+            formatter: (p: any) => fmt(p.value)
+          }
         }
       ]
     };
@@ -161,6 +251,14 @@ export class VcNodalComponent {
       const year = this.year();
       untracked(() => this.load(year, null));
     });
+
+    if (typeof window !== 'undefined') {
+      const mq = window.matchMedia('(max-width: 900px)');
+      const sync = () => this.narrowScreen.set(mq.matches);
+      sync();
+      mq.addEventListener('change', sync);
+      this.destroyRef.onDestroy(() => mq.removeEventListener('change', sync));
+    }
   }
 
   protected onDateChange(value: string): void {
@@ -174,6 +272,14 @@ export class VcNodalComponent {
 
   protected clearNodal(): void {
     this.nodal.set(null);
+  }
+
+  /** Open full Nodal Centre report for the selected exam date. */
+  protected onKpiClick(): void {
+    const examDate = this.data()?.examDate;
+    void this.router.navigate(['/nodal-centre-copy-count'], {
+      queryParams: examDate ? { examDate } : {}
+    });
   }
 
   protected displayDate(iso: string): string {

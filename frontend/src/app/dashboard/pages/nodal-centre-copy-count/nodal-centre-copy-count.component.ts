@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { defaultExamDate, upcomingExamDates } from '../../data/exam-dates';
 import { buildAnnexureHtml, buildReportPdfHtml, printHtml } from './nodal-centre-print';
@@ -64,6 +64,7 @@ const EMPTY_SUMMARY: ReportSummary = { nodalCentres: 0, totalCopies: 0, totalCen
 })
 export class NodalCentreCopyCountComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly dates = signal<string[]>([]);
   protected readonly examDate = signal('');
@@ -377,7 +378,8 @@ export class NodalCentreCopyCountComponent implements OnInit {
         next: (res) => {
           const asc = upcomingExamDates(res.dates ?? []);
           this.dates.set(asc);
-          this.examDate.set(defaultExamDate(asc));
+          const fromQuery = String(this.route.snapshot.queryParamMap.get('examDate') || '').trim();
+          this.examDate.set(fromQuery && asc.includes(fromQuery) ? fromQuery : defaultExamDate(asc));
           this.loadingMeta.set(false);
           if (this.examDate()) this.loadReport();
         },

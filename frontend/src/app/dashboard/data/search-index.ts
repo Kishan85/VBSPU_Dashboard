@@ -107,7 +107,7 @@ function scoreEntry(entry: SearchEntry, q: string): number {
 
 function keywordsForNav(label: string, path: string): string[] {
   const map: Record<string, string[]> = {
-    '': ['home', 'dashboard', 'overview'],
+    'vc-drilldown': ['home', 'dashboard', 'overview'],
     'student-academic': ['students', 'student', 'academic', 'enrollment'],
     'affiliation-colleges': ['colleges', 'college', 'affiliated', 'affiliation'],
     'exams-certification': ['exams', 'exam', 'certification', 'results'],

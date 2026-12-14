@@ -43,10 +43,11 @@ export class LoginComponent {
     });
   }
 
-  /** Only same-site paths are followed after login. */
+  /** Only same-site paths are followed after login. Default: Dashboard. */
   private returnUrl(): string {
-    const url = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/';
-    return url.startsWith('/') && !url.startsWith('//') ? url : '/';
+    const url = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/vc-drilldown';
+    if (url === '/' || url === '') return '/vc-drilldown';
+    return url.startsWith('/') && !url.startsWith('//') ? url : '/vc-drilldown';
   }
 }
 

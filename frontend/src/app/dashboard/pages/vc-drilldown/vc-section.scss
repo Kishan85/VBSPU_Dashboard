@@ -226,6 +226,11 @@
   height: 380px;
 }
 
+.chart--nodal {
+  height: min(52vh, 460px);
+  min-height: 320px;
+}
+
 .chart--clickable {
   cursor: pointer;
 }
@@ -299,6 +304,11 @@
   .chart--tall {
     height: 340px;
   }
+
+  .chart--nodal {
+    height: min(48vh, 420px);
+    min-height: 300px;
+  }
 }
 
 @media (max-width: 700px) {
@@ -320,6 +330,11 @@
     height: 260px;
   }
 
+  .chart--nodal {
+    height: min(55vh, 360px);
+    min-height: 280px;
+  }
+
   .table-wrap {
     max-height: 320px;
   }
@@ -328,6 +343,14 @@
   .field input {
     min-width: 0;
     width: 100%;
+  }
+
+  .section__tools {
+    width: 100%;
+  }
+
+  .section__tools .link {
+    white-space: normal;
   }
 }
 
@@ -339,5 +362,10 @@
   .chart,
   .chart--tall {
     height: 240px;
+  }
+
+  .chart--nodal {
+    height: min(58vh, 340px);
+    min-height: 260px;
   }
 }

@@ -18,7 +18,13 @@
         }
       </select>
     </label>
-    <a class="link" routerLink="/nodal-centre-copy-count">Open Nodal Centre report →</a>
+    <a
+      class="link"
+      routerLink="/nodal-centre-copy-count"
+      [queryParams]="data()?.examDate ? { examDate: data()?.examDate } : {}"
+    >
+      Open Nodal Centre report →
+    </a>
   </div>
 </header>
 
@@ -30,12 +36,18 @@
 }
 
 <div class="kpis">
-  @for (k of kpis(); track k.label) {
-    <div class="kpi kpi--{{ k.tone }}">
+  @for (k of kpis(); track k.key) {
+    <button
+      type="button"
+      class="kpi kpi--{{ k.tone }} kpi--button"
+      (click)="onKpiClick()"
+      [attr.aria-label]="'Open Nodal Centre report · ' + k.label"
+      title="Open Nodal Centre report"
+    >
       <span class="kpi__label">{{ k.label }}</span>
       <strong class="kpi__value">{{ k.value }}</strong>
       <span class="kpi__hint">{{ k.hint }}</span>
-    </div>
+    </button>
   }
 </div>
 
@@ -52,10 +64,13 @@
   @if (loading()) {
     <div class="card__loading">Loading…</div>
   }
-  <div class="chart chart--tall chart--clickable" [appEchart]="nodalOptions()" (chartClick)="onNodalClick($event)"></div>
-  @if (hiddenNodal()) {
-    <p class="card__sub">Top 15 nodal centres by copies · {{ hiddenNodal() }} more not shown.</p>
-  }
+  <div class="chart chart--nodal chart--clickable" [appEchart]="nodalOptions()" (chartClick)="onNodalClick($event)"></div>
+  <p class="card__sub">
+    All {{ allNodal().length }} nodal centres shown
+    @if (narrowScreen()) {
+      · swipe or use slider to see more
+    }
+  </p>
 </article>
 
 @if (selectedNodal(); as n) {

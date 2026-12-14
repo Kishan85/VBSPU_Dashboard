@@ -14,7 +14,6 @@ import { AttendanceVerificationSummaryComponent } from './dashboard/pages/attend
 import { TopCentreMeetingWiseComponent } from './dashboard/pages/top-centre-meeting-wise/top-centre-meeting-wise.component';
 import { RemunerationSummaryComponent } from './dashboard/pages/remuneration-summary/remuneration-summary.component';
 import { NodalCentreCopyCountComponent } from './dashboard/pages/nodal-centre-copy-count/nodal-centre-copy-count.component';
-import { OverviewComponent } from './dashboard/pages/overview/overview.component';
 import { SectionComponent } from './dashboard/pages/section/section.component';
 
 export const routes: Routes = [
@@ -24,7 +23,7 @@ export const routes: Routes = [
     component: DashboardComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', component: OverviewComponent, title: 'VBSPU VC Dashboard' },
+      { path: '', pathMatch: 'full', redirectTo: 'vc-drilldown' },
       {
         path: 'vc-drilldown',
         loadComponent: () =>
@@ -90,5 +89,5 @@ export const routes: Routes = [
       { path: ':section', component: SectionComponent, title: 'VBSPU VC Dashboard' }
     ]
   },
-  { path: '**', redirectTo: '' }
+  { path: '**', redirectTo: 'vc-drilldown' }
 ];

@@ -43,11 +43,6 @@
   },
   "navigation": [
     {
-      "label": "Overview",
-      "path": "",
-      "icon": "home"
-    },
-    {
       "label": "Dashboard",
       "path": "vc-drilldown",
       "icon": "bar-chart"
